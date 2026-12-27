@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-27
+
+The changes below are relative to mdflow 0.1.0. The withdrawn md-flow 0.2.0 was a different version.
+
 ### Changed
 
 - **mdflow writes out what it decides, and stops where it had to guess.**
@@ -545,4 +549,5 @@ no-op when `$AMBERHOME` unset, CLI `init` + `--with-cofactor` integration.
   MD are explicitly out of scope (use OpenMM via the `molecular-dynamics`
   skill or `gmx_MMPBSA` instead — see README).
 
+[0.2.0]: https://github.com/BILAB/mdflow/releases/tag/v0.2.0
 [0.1.0]: https://github.com/BILAB/mdflow/releases/tag/v0.1.0

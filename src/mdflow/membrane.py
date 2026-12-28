@@ -87,6 +87,10 @@ def apply_settings(cfg: Dict[str, Any], user_cfg: Dict[str, Any], path: Path) ->
                     cfg["forcefield"][key] = value
         else:
             print(f"[mdflow] Warning: Lipid21 was validated with TIP3P water, not {given['water']}", file=sys.stderr)
+    # pmemd.MPI with nmropt=1 can crash when conjugate gradients start while lipids still overlap
+    first = cfg["md"]["minimize"]["stage1"]
+    if (((user_cfg.get("md") or {}).get("minimize") or {}).get("stage1") or {}).get("ncyc") is None:
+        first["ncyc"] = first["maxcyc"]
     for stage in ("equilibrate", "rest_pr", "pre_pr", "production"):
         given = (user_cfg.get("md") or {}).get(stage) or {}
         for key, value in defaults.MEMBRANE_MD.items():

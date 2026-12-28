@@ -50,8 +50,8 @@ Leaflets of different composition need `orientation: input`, because `memembed` 
 
 | key | default | meaning |
 |---|---|---|
-| `margin_A` | 15.0 | least distance (Å) from the protein to the sides of the box |
-| `water_A` | 17.5 | water (Å) above and below the protein and the bilayer |
+| `margin_A` | 15.0 | minimum distance (Å) from the protein to the sides of the box |
+| `water_A` | 17.5 | thickness of the water (Å) above the protein and the bilayer, and the same below |
 
 ## settings that change with a membrane
 
@@ -68,7 +68,9 @@ With the Monte Carlo barostat, the area per lipid of Lipid21 is lower by 3.8 Å�
 recommend the Berendsen barostat. ff14SB is the AMBER protein force field for TIP3P.
 
 The lipids count as solvent: they move in the first minimization, and only the solute is held by the positional restraints
-of the equilibration. The stages are the same as in water. An equilibration of about 50 ns is recommended
+of the equilibration. The first minimization uses steepest descent only (`md.minimize.stage1.ncyc` is set to `maxcyc`),
+because pmemd can crash in conjugate gradients while the packed lipids still overlap. The stages are the same as in water.
+An equilibration of about 50 ns is recommended
 ([equilibration length](running.md#equilibration-length)).
 
 ## checks
@@ -76,11 +78,13 @@ of the equilibration. The stages are the same as in water. An equilibration of a
 - `prepare` stops if a lipid passes through a ring of the solute or of cholesterol, because the MD cannot undo it. Change
   `margin_A` by 1 Å and run `prepare` again. Atoms that are only too close are separated by the minimization.
 - The minimization holds the double bonds and the stereocentres of the lipids with torsion restraints. Lipids overlap in the
-  packed bilayer, and pushing them apart can turn a cis bond into trans. The stage stops if one has changed nevertheless.
+  packed bilayer, and pushing them apart can turn a cis bond into trans or invert a stereocentre. The stage stops if one has
+  changed nevertheless.
 - `a_top/prepare_summary.json` gives the phospholipids per leaflet and the distance between periodic images of the solute,
   in the plane and along the normal.
-- The equilibration gate records the area of the box, the distance between the phosphorus planes and the water in the core.
-  It sets no bound on them, because they depend on the composition and on the protein.
+- The equilibration gate records the area of the box in the plane of the membrane, the distance between the
+  phosphorus planes, and the number of water molecules in the middle 20 Å of the bilayer. It sets no bound on them, because
+  they depend on the composition and on the protein.
 - `mdflow membrane -c system.yaml` writes these values for every saved frame to `repNN/membrane.tsv`. Start the
   analysis of the production where the area no longer drifts.
 

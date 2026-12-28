@@ -34,6 +34,11 @@ def test_written_settings_are_kept_and_reported(tmp_path: Path, capsys) -> None:
     cfg = _config(tmp_path, POPC + "forcefield: {protein: ff19SB}\nmd: {production: {barostat: 2, gamma_ln: 5.0}}\n")
     assert cfg["forcefield"]["protein"] == "ff19SB" and cfg["forcefield"]["water"] == "tip3p"
     assert cfg["md"]["production"]["barostat"] == 2 and cfg["md"]["production"]["gamma_ln"] == 5.0
+    # steepest descent alone in the first minimisation, unless system.yaml says otherwise
+    for given, ncyc in (("", 500), ("md: {minimize: {stage1: {maxcyc: 800}}}\n", 800),
+                        ("md: {minimize: {stage1: {ncyc: 50}}}\n", 50)):
+        steps = _config(tmp_path, POPC + given)["md"]["minimize"]
+        assert (steps["stage1"]["ncyc"], steps["stage2"]["ncyc"]) == (ncyc, 100)
     assert cfg["md"]["equilibrate"]["barostat"] == 1
     said = capsys.readouterr().err
     assert "lowers the area per lipid" in said and "ff19SB was developed with OPC" in said

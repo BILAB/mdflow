@@ -72,7 +72,7 @@ not literature-derived optimal durations. Source: `DEFAULT_SOLVENT`,
 |---|---|
 | Solvent padding and salt | `buffer_A: 10.0` Å; `ion_concentration: 0.15` M; Na⁺/Cl⁻. Geometry and solution-condition choices; use the study's conditions when different. |
 | Replicas | 3, each with independent minimization/equilibration from one topology. Three runs allow comparison between runs; they do not prove adequate sampling. |
-| Minimization | Two stages, `maxcyc: 500`, `ncyc: 100` each; initial solvent-only `ibelly: 1`, `bellymask: ':WAT,Na+,Cl-'` (extended by the other water and salt names of the topology), followed by the full system. A clash-relief budget, not a minimum-energy convergence claim. |
+| Minimization | Two stages, `maxcyc: 500`, `ncyc: 100` each; initial solvent-only `ibelly: 1`, `bellymask: ':WAT,Na+,Cl-'` (extended by the other water and salt names of the topology), followed by the full system. With a membrane the first stage is steepest descent only (`ncyc` = `maxcyc`). A clash-relief budget, not a minimum-energy convergence claim. |
 | Integration and controls | `dt: 0.002` ps (2 fs), `cut: 10.0` Å, `gamma_ln: 2.0` ps⁻¹, `barostat: 2` (Monte Carlo). The MD templates use SHAKE for bonds involving hydrogen (`ntc=2`, `ntf=2`), Langevin temperature control (`ntt=3`), and isotropic NPT (`ntp=1`) after NVT heating. |
 | Heating | `temp_init: 100.0` K → `temp_final: 300.0` K; `nvt_steps: 100000` = 200 ps. |
 | NPT equilibration | `npt_steps: [5000, 95000, 50000, 50000, 50000, 50000, 50000, 50000]` = 10 + 190 ps + 6 × 100 ps; including heating, 1 ns total. This is short even for a complex: with enough compute time use 10 ns, or about 50 ns for a large complex or a membrane protein ([run_md.md](run_md.md#equilibrate-c_eq)). |

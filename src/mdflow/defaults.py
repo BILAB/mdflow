@@ -56,6 +56,7 @@ MEMBRANE_FORCEFIELD = {
 }
 MEMBRANE_MD = {"barostat": 1, "gamma_ln": 1.0}
 MEMBRANE_TAUP_PS = 1.0
+LIPID_TORSION_K = 100.0         # kcal/mol/rad^2, on double bonds and stereocentres in the minimisation
 # residues of lipid21.lib and their numbers of atoms
 LIPID21_TAILS = {"LAL": 34, "MY": 40, "PA": 46, "ST": 52, "SA": 44, "OL": 50, "AR": 50, "DHA": 52}
 LIPID21_HEADS = {"PC": 38, "PE": 29, "PGR": 31, "PGS": 31, "PH-": 20, "PS": 31, "SPM": 37}

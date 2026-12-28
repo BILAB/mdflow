@@ -294,6 +294,60 @@ def test_a_lipid_through_a_ring_is_found(chain, pierced, shift) -> None:
     assert pierced_rings(_ring_system(chain, ("CHL", 74), shift)) == (["CHL 97 by PA 1"] if pierced else [])
 
 
+def _lipid_with_marks():
+    """32 lipids of dummy atoms. The first OL has a double bond, C2=C3 between C1 and C4, and a
+    stereocentre C10 with the partners C11, C12, C13 and a hydrogen."""
+    import parmed as pmd
+    top, number = pmd.Structure(), 1
+    for i in range(32):
+        for name, n in LIPID:
+            for k in range(1, n + 1):
+                top.add_atom(pmd.Atom(name=f"C{k}", atomic_number=6), name, number)
+            number += 1
+    first = {a.name: a for a in top.residues[2].atoms}
+    for name in ("C5", "C6", "C14"):
+        first[name].atomic_number = 1
+    for a, b in (pair.split() for pair in ("C1 C2", "C2 C3", "C3 C4", "C2 C5", "C3 C6", "C10 C11", "C10 C12", "C10 C13", "C10 C14")):
+        top.bonds.append(pmd.Bond(first[a], first[b]))
+    return top, {name: a.idx for name, a in first.items()}
+
+
+@pytest.mark.parametrize("shift", [0.0, 59.5])
+def test_the_minimisation_holds_the_configuration_of_the_lipids(shift, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from mdflow import minimize, topology
+    from mdflow.amber_input import parse_disang
+    from mdflow.membrane import hold_configurations, lipid_configurations, torsions
+    top, at = _lipid_with_marks()
+    quads = lipid_configurations(top)
+    assert quads == [tuple(at[n] for n in names) for names in (("C1", "C2", "C3", "C4"), ("C11", "C10", "C12", "C13"))]
+    xyz, box = np.zeros((len(top.atoms), 3)), [60.0, 60.0, 60.0]
+    for name, x in {"C1": (-0.7, 1.2, 0), "C2": (0, 0, 0), "C3": (1.3, 0, 0), "C4": (2.0, 1.2, 0), "C10": (0, 0, 9),
+                    "C11": (0, 0, 10.5), "C12": (1.4, 0, 8.5), "C13": (-0.7, 1.2, 8.5)}.items():
+        xyz[at[name]] = x
+    trans, mirror = xyz.copy(), xyz.copy()
+    trans[at["C4"]] = (2.0, -1.2, 0)
+    mirror[at["C13"]] = (-0.7, -1.2, 8.5)
+    xyz, trans, mirror = (np.mod(x + shift, 60.0) for x in (xyz, trans, mirror))      # atoms on both sides of a face
+    before = torsions(xyz, quads, box)
+    assert before[0] == pytest.approx(0.0, abs=1e-6) and abs(before[1]) == pytest.approx(120, abs=5)
+
+    held = parse_disang(hold_configurations(quads, before), for_openmm=False)
+    assert [r.iat for r in held] == [[i + 1 for i in quad] for quad in quads]
+    assert (held[0].r2, held[0].r3, held[0].rk2) == (-20.0, 20.0, 100.0)
+    with pytest.raises(ValueError, match="only distances"):
+        parse_disang(hold_configurations(quads, before))
+
+    for after, message in ((xyz, None), (trans, "OL 3 C2"), (mirror, "OL 3 C10")):
+        monkeypatch.setattr(topology, "_read_restart", lambda _: SimpleNamespace(coordinates=after, box=box))
+        if message is None:
+            minimize._check_lipids(top, quads, before, Path("min2.rst7"))
+        else:
+            with pytest.raises(RuntimeError, match=message):
+                minimize._check_lipids(top, quads, before, Path("min2.rst7"))
+
+
 def test_mmpbsa_is_skipped(tmp_path: Path) -> None:
     from mdflow import pipeline
     assert "bilayer" in pipeline.skip_reason(_config(tmp_path, POPC), "mmpbsa")

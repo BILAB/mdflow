@@ -15,6 +15,7 @@ from . import render
 from . import restraints as rlib
 from .completion import check_reuse, completed_prefix, stage_finished
 from .config import is_set
+from .membrane import has_membrane, hold_configurations, lipid_configurations, torsions
 from .mdstage import (begin_recompute, check_dependencies, check_incomplete,
                       finish_recompute, record_run)
 
@@ -80,6 +81,28 @@ def _report(b_min: Path, stages: Dict[str, int]) -> Dict:
     return summary
 
 
+def _lipid_torsions(parm: Path, rst: Path):
+    """The torsions of the double bonds and stereocentres of the bilayer, and their values in `rst`."""
+    from .analysis import load_topology
+    from .topology import _read_restart
+    top, state = load_topology(parm), _read_restart(rst)
+    quads = lipid_configurations(top)
+    return top, quads, torsions(state.coordinates, quads, state.box)
+
+
+def _check_lipids(top, quads, before, rst: Path) -> None:
+    """Stop if a double bond or a stereocentre of a lipid is no longer what it was before."""
+    from .topology import _read_restart
+    state = _read_restart(rst)
+    turned = abs((torsions(state.coordinates, quads, state.box) - before + 180) % 360 - 180) > 90
+    if turned.any():
+        atoms = [top.atoms[quads[k][1]] for k in turned.nonzero()[0]]
+        raise RuntimeError(f"the minimisation changed the configuration of {len(atoms)} double bond(s) or stereocentre(s) "
+                           f"of the lipids: {', '.join(f'{a.residue.name} {a.residue.idx + 1} {a.name}' for a in atoms[:5])}. "
+                           f"Lipids of the packed bilayer overlap there. Change membrane.margin_A by 1 A and run "
+                           f"prepare again")
+
+
 def run_minimize(cfg: Dict, workdir: Path, parm: Path, rst: Path,
                  force: bool = False) -> Path:
     """min1 (solvent only) then min2 (full). Unless `force`, a minimisation that
@@ -89,9 +112,13 @@ def run_minimize(cfg: Dict, workdir: Path, parm: Path, rst: Path,
     b_min.mkdir(parents=True, exist_ok=True)
 
     has_rst = rlib.has_restraints(cfg)
-    aux = {"disang.rst": rlib.disang_text(cfg["restraints"]["distance"], parm)} if has_rst else {}
+    disang = rlib.disang_text(cfg["restraints"]["distance"], parm) if has_rst else ""
+    lipids = _lipid_torsions(parm, rst) if has_membrane(cfg) else None
+    if lipids:
+        disang += hold_configurations(*lipids[1:])
+    aux = {"disang.rst": disang} if disang else {}
 
-    nmropt = 1 if has_rst else 0
+    nmropt = 1 if disang else 0
     common = {"nmropt": nmropt, "disang": "disang.rst", "dumpave": "dist.dat"}
 
     s1 = dict(cfg["md"]["minimize"]["stage1"])
@@ -148,7 +175,7 @@ def run_minimize(cfg: Dict, workdir: Path, parm: Path, rst: Path,
         stem = stems[i]
         start = rst if stem == "min1" else b_min / "min1.rst7"
         coords = start
-        if has_rst and engine_name != "openmm":
+        if disang and engine_name != "openmm":
             coords, _ = rlib.image_amber_restraints(parm, start, inputs[stem], b_min, stem)
         coords_arg = "min1.rst7" if stem == "min2" and coords == start else str(coords)
         render.atomic_write_text(b_min / f"{stem}.in", inputs[stem])
@@ -165,6 +192,8 @@ def run_minimize(cfg: Dict, workdir: Path, parm: Path, rst: Path,
                     "rst7": b_min / f"{stem}.rst7", **{n: b_min / n for n in aux}}, engine_name=engine_name)
 
     _report(b_min, {"min1": s1["maxcyc"], "min2": s2["maxcyc"]})
+    if lipids:
+        _check_lipids(*lipids, b_min / "min2.rst7")
     if n_done == 2 and (b_min / "min2.pdb").is_file():
         finish_recompute(b_min)
         return b_min / "min2.rst7"

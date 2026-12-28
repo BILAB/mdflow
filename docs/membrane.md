@@ -76,6 +76,8 @@ of the equilibration. The stages are the same as in water. An equilibration of a
 - `prepare` stops if a lipid passes through a ring of the solute or of cholesterol, because the MD cannot undo it. Atoms that
   are only too close are separated by the minimization. `packmol` packs the same input the same way again, so change
   `margin_A` by 1 Å before the next attempt.
+- The minimization holds the double bonds and the stereocentres of the lipids with torsion restraints. Lipids overlap in the
+  packed bilayer, and pushing them apart can turn a cis bond into trans. The stage stops if one has changed nevertheless.
 - `a_top/prepare_summary.json` gives the phospholipids per leaflet and the distance between periodic images of the solute,
   in the plane and along the normal.
 - The equilibration gate records the area of the box, the distance between the phosphorus planes and the water in the core.

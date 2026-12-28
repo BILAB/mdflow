@@ -148,6 +148,42 @@ def check_presence(cfg: Dict[str, Any], parm: Path) -> None:
                          f"lipid), so the section membrane cannot apply")
 
 
+def lipid_configurations(top) -> List[Tuple[int, int, int, int]]:
+    """Four atom indices for every double bond and every stereocentre of the bilayer, whose torsion
+    tells cis from trans and one enantiomer from the other."""
+    out = []
+    for molecule in lipid_molecules([(r.name, len(r.atoms)) for r in top.residues]):
+        for atom in (a for k in molecule for a in top.residues[k].atoms if a.atomic_number == 6):
+            heavy = sorted((b for b in atom.bond_partners if b.atomic_number > 1), key=lambda b: b.idx)
+            methyls = [b for b in heavy if sum(x.atomic_number == 1 for x in b.bond_partners) == 3]
+            if len(atom.bond_partners) == 4 and len(heavy) > 2 and len(methyls) < 2:
+                out.append((heavy[0].idx, atom.idx, heavy[1].idx, heavy[2].idx))
+            if len(atom.bond_partners) == 3:
+                for other in heavy:
+                    if other.idx > atom.idx and other.atomic_number == 6 and len(other.bond_partners) == 3:
+                        ends = [min(b.idx for b in x.bond_partners if b.atomic_number > 1 and b is not y)
+                                for x, y in ((atom, other), (other, atom))]
+                        out.append((ends[0], atom.idx, other.idx, ends[1]))
+    return out
+
+
+def torsions(xyz, quads: Sequence[Tuple[int, int, int, int]], box: Sequence[float]):
+    """The torsions in degrees, between the nearest images of the atoms."""
+    import numpy as np
+    x, size = np.asarray(xyz, dtype=float).reshape(-1, 3)[np.array(quads)], np.asarray(box[:3], dtype=float)
+    a, b, c = (d - size * np.round(d / size) for d in (x[:, k + 1] - x[:, k] for k in range(3)))
+    n, m = np.cross(a, b), np.cross(b, c)
+    return np.degrees(np.arctan2((np.cross(n, m) * b).sum(1) / np.linalg.norm(b, axis=1), (n * m).sum(1)))
+
+
+def hold_configurations(quads: Sequence[Tuple[int, int, int, int]], values) -> str:
+    """Torsion restraints (disang) that keep `values` within 20 degrees. The first steps of the
+    minimisation, which part the overlapping lipids of a packed bilayer, can turn a cis double bond."""
+    return "".join(f"&rst iat={','.join(str(i + 1) for i in quad)}, r1={v - 180:.1f}, r2={v - 20:.1f}, "
+                   f"r3={v + 20:.1f}, r4={v + 180:.1f}, rk2={defaults.LIPID_TORSION_K}, "
+                   f"rk3={defaults.LIPID_TORSION_K}, /\n" for quad, v in zip(quads, values))
+
+
 class Bilayer:
     """The atoms of a topology that show the state of its bilayer. `phosphorus`: the indices of P."""
 

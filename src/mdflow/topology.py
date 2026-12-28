@@ -171,8 +171,8 @@ def _check_final_topology(parm: Path, rst: Path, cfg: Dict, n_disulfides: int = 
         pierced = pierced_rings(top)
         if pierced:
             raise RuntimeError(f"{len(pierced)} ring(s) with a lipid through them, which the MD cannot undo: "
-                               f"{', '.join(pierced[:5])} (residues of {parm.with_suffix('.pdb')}). The same input packs "
-                               f"the same way again, so change membrane.margin_A by 1 A and run prepare again")
+                               f"{', '.join(pierced[:5])} (residues of {parm.with_suffix('.pdb')}). Change "
+                               f"membrane.margin_A by 1 A and run prepare again")
     # the box as it will be after the equilibration, at about 1 g/cm3
     turned = None if has_membrane(cfg) else _image_distance_when_turned(top, np.asarray(vectors) * min(1.0, summary["density_g_cm3"]) ** (1 / 3))
     if turned is not None:

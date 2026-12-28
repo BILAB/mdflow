@@ -67,6 +67,10 @@ md:
     restraint_weights: [10.0, 10.0, 10.0, 5.0, 2.0, 1.0, 0.5, 0.2, 0.1]
 ```
 
+The default of 1 ns is short even for a complex in water. If the user has the compute time, propose 10 ns for a
+complex and about 50 ns for a large complex or a membrane protein: write 800000 (10 ns in all) or 4150000 (about
+50 ns, with `ntwx: 25000`) for the last six `npt_steps`, and keep the first two.
+
 `restraintmask` defaults to `:1-N & !@H=`, where N is the number of **non-solvent**
 residues in `a_top/complex.cif` (`pdb.solute_residue_count`, which skips water and
 monatomic ions). The stage prints the mask it derived:

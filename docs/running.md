@@ -31,6 +31,22 @@ its arguments, the seed pmemd used, and the SHA-256 hashes of the input, topolog
 starting coordinates, and restraint files. Set `md.seed` for fixed per-segment
 seeds (replica, stage, and segment each get their own); otherwise pmemd draws one.
 
+## equilibration length
+
+The default equilibration takes 1 ns, which is short even for a complex in water. If you have the compute time,
+equilibrate a complex for 10 ns, and a large complex or a membrane protein for about 50 ns. Lengthen the last six
+NPT stages; the first one stays short because the box changes fastest there.
+
+```yaml
+md:
+  equilibrate:
+    # 10 ns: heating 200 ps, then 10 ps, 190 ps and 6 x 1.6 ns
+    npt_steps: [5000, 95000, 800000, 800000, 800000, 800000, 800000, 800000]
+```
+
+For about 50 ns, write 4150000 in place of 800000, and set `ntwx: 25000` (one frame every 50 ps) to keep the
+trajectories small.
+
 ## equilibration gate
 
 Before rest_pr, pre_pr, and production, the finished

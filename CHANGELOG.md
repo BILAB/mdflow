@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Documentation
+
+- The equilibration of 1 ns is short. The documents recommend 10 ns for a complex and about 50 ns for a large complex
+  or a membrane protein, and show the settings.
+
 ### Fixed
 
 - SciPy is installed with mdflow. Without it, for example with AmberTools from a cluster module instead of conda,

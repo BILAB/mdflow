@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- SciPy is installed with mdflow. Without it, for example with AmberTools from a cluster module instead of conda,
+  `prepare` stopped when it placed the salt.
+
 ## [0.2.0] — 2026-12-27
 
 The changes below are relative to mdflow 0.1.0. The withdrawn md-flow 0.2.0 was a different version.

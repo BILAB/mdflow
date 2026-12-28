@@ -220,11 +220,6 @@ def _positions(lines: Sequence[str]):
     return np.array([[float(line[30 + 8 * k:38 + 8 * k]) for k in range(3)] for line in lines])
 
 
-def _heavy(line: str) -> bool:
-    element = line[76:78].strip().upper()
-    return element not in ("H", "D") if element else not line[12:16].strip().lstrip("0123456789").upper().startswith("H")
-
-
 def pack(cfg: Dict[str, Any], solute: Path, directory: Path) -> Tuple[Path, List[float]]:
     """Surround `solute`, a PDB file with all hydrogens, with the bilayer and water of system.yaml.
     Returns a PDB file with the solute first, and the lengths of the periodic box."""
@@ -281,7 +276,8 @@ def pack(cfg: Dict[str, Any], solute: Path, directory: Path) -> Tuple[Path, List
     if unknown:
         raise ValueError(f"membrane.lipids: residue(s) {', '.join(unknown)} are not part of Lipid21. It has the tails "
                          f"{', '.join(LIPID21_TAILS)}, the heads {', '.join(LIPID21_HEADS)}, and cholesterol")
-    _refuse_overlap(moved, own, rest, box, packed)
+    if names <= {"WAT"}:
+        raise RuntimeError(f"{packed} holds no lipid")
     out = directory.parent / "membrane.pdb"
     with open(out, "w") as fh:
         for line, x in zip(own, moved):
@@ -290,26 +286,59 @@ def pack(cfg: Dict[str, Any], solute: Path, directory: Path) -> Tuple[Path, List
     return out, box
 
 
-def _refuse_overlap(solute, own: Sequence[str], rest: Sequence[str], box: Sequence[float], path: Path) -> None:
-    """No heavy atom of a lipid within 1.7 A of one of the solute. A lipid tail through an aromatic ring,
-    which the MD cannot undo, always has one."""
+def pierced_rings(top) -> List[str]:
+    """Rings of five or six atoms with a bond through them: a ring of the solute with a bond of a lipid,
+    or a ring of a sterol with any bond. The MD cannot undo this, while the minimisation separates
+    atoms that are only too close."""
     import numpy as np
     from scipy.spatial import cKDTree
-    lipid = [line for line in rest if line[17:21].strip() != "WAT" and _heavy(line)]
-    if not lipid:
-        raise RuntimeError(f"{path} holds no lipid")
-    x, y = solute[[_heavy(line) for line in own]], _positions(lipid)
-    low = np.vstack([x, y]).min(0)
-    size = np.asarray(box, dtype=float)
+    from .pdb import solvent_flags
+    table = [(r.name, len(r.atoms)) for r in top.residues]
+    lipid = lipid_residues(table)
+    part = [None if s and not lip else ("sterol" if r[0] in LIPID21_STEROLS else "lipid") if lip else "solute"
+            for r, s, lip in zip(table, solvent_flags(table), lipid)]
+    bonds = [(b.atom1.idx, b.atom2.idx) for b in top.bonds
+             if min(b.atom1.atomic_number, b.atom2.atomic_number) > 1 and part[b.atom1.residue.idx]]
+    of = {i: part[top.atoms[i].residue.idx] for bond in bonds for i in bond}
+    near: Dict[int, List[int]] = {}
+    for a, b in bonds:
+        if of[a] != "lipid":
+            near.setdefault(a, []).append(b)
+            near.setdefault(b, []).append(a)
+    rings: Dict[frozenset, List[int]] = {}
 
-    def wrapped(v):
-        return np.minimum(np.mod(v - low, size), np.nextafter(size, 0))
-    d = cKDTree(wrapped(x), boxsize=size).query(wrapped(y))[0]
-    if d.min() < 1.7:
-        line = lipid[int(d.argmin())]
-        raise RuntimeError(f"{path}: {line[17:20].strip()} {line[22:26].strip()} is {d.min():.2f} A from the solute "
-                           f"({int((d < 1.7).sum())} lipid atoms within 1.7 A). Increase membrane.margin_A, or check "
-                           f"the orientation of the solute")
+    def extend(path):
+        for k in near[path[-1]]:
+            if k == path[0] and len(path) > 4:
+                rings.setdefault(frozenset(path), path)
+            elif k > path[0] and k not in path and len(path) < 6:
+                extend(path + [k])
+    for start in near:
+        extend([start])
+    xyz, box = np.asarray(top.coordinates, dtype=float).reshape(-1, 3), np.asarray(top.box[:3], dtype=float)
+    ends = np.array(bonds)
+    wrapped = np.minimum(np.mod(xyz[ends].mean(1), box), np.nextafter(box, 0))
+    middles, found = cKDTree(wrapped, boxsize=box), []
+    for members, ring in rings.items():
+        corner = xyz[ring]
+        centre = corner.mean(0)
+        normal = np.linalg.svd(corner - centre)[2][2]
+        for k in middles.query_ball_point(np.mod(centre, box), 2.5):
+            a, b = bonds[k]
+            if members & {a, b} or of[ring[0]] == of[a] == "solute":
+                continue
+            start = xyz[a] - centre
+            start -= box * np.round(start / box)
+            step = xyz[b] - xyz[a]
+            u, v = start @ normal, (start + step) @ normal
+            if u * v >= 0:
+                continue
+            point = centre + start + step * u / (u - v)
+            turns = np.cross(np.roll(corner, -1, axis=0) - corner, point - corner) @ normal
+            if (turns > 0).all() or (turns < 0).all():
+                held, through = top.atoms[ring[0]].residue, top.atoms[a].residue
+                found.append(f"{held.name} {held.idx + 1} by {through.name} {through.idx + 1}")
+    return sorted(set(found))
 
 
 def separate_lipids(path: Path) -> None:

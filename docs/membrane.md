@@ -73,7 +73,9 @@ of the equilibration. The stages are the same as in water. An equilibration of a
 
 ## checks
 
-- `prepare` stops if a lipid atom is closer than 1.7 Å to the solute. A lipid tail through an aromatic ring always is.
+- `prepare` stops if a lipid passes through a ring of the solute or of cholesterol, because the MD cannot undo it. Atoms that
+  are only too close are separated by the minimization. `packmol` packs the same input the same way again, so change
+  `margin_A` by 1 Å before the next attempt.
 - `a_top/prepare_summary.json` gives the phospholipids per leaflet and the distance between periodic images of the solute,
   in the plane and along the normal.
 - The equilibration gate records the area of the box, the distance between the phosphorus planes and the water in the core.

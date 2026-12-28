@@ -30,7 +30,7 @@ from . import render
 from .completion import redo_cmd
 from .defaults import SALT_IONS
 from .mdstage import begin_recompute, check_incomplete, finish_recompute
-from .membrane import Bilayer, check_presence, has_membrane
+from .membrane import Bilayer, check_presence, has_membrane, pierced_rings
 
 
 def _evict_amber_parmed() -> None:
@@ -168,6 +168,11 @@ def _check_final_topology(parm: Path, rst: Path, cfg: Dict, n_disulfides: int = 
     }
     if has_membrane(cfg):
         summary["membrane"] = {**Bilayer.of(top).measure(top.coordinates, top.box), **_side_distances(top)}
+        pierced = pierced_rings(top)
+        if pierced:
+            raise RuntimeError(f"{len(pierced)} ring(s) with a lipid through them, which the MD cannot undo: "
+                               f"{', '.join(pierced[:5])} (residues of {parm.with_suffix('.pdb')}). The same input packs "
+                               f"the same way again, so change membrane.margin_A by 1 A and run prepare again")
     # the box as it will be after the equilibration, at about 1 g/cm3
     turned = None if has_membrane(cfg) else _image_distance_when_turned(top, np.asarray(vectors) * min(1.0, summary["density_g_cm3"]) ** (1 / 3))
     if turned is not None:

@@ -37,8 +37,9 @@ Berendsen coupling with x and y together, `gamma_ln: 1`. Leave them, and do not 
 with a system that ran in OPC. The engine must be pmemd or sander.
 
 `prepare` runs `packmol-memgen`, which takes minutes to an hour, on one CPU. Its files are in `a_top/packing/`. If
-it fails to converge, or `prepare` reports a lipid atom within 1.7 A of the solute, look at the place in
-`a_top/packing/packed.pdb`, then raise `margin_A` or correct the orientation. Do not lower the limit.
+`prepare` reports a lipid through a ring, change `margin_A` by 1 A and run it again: the same input packs the same way.
+If it happens again, look at the place in `a_top/packing/packed.pdb` and check the orientation. "ENDED WITHOUT PERFECT
+PACKING" in `a_top/packing/packmol.log` alone is no failure; the minimization separates atoms that are too close.
 
 ## after prepare
 

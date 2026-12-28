@@ -199,19 +199,19 @@ args = sys.argv[1:]
 open("args.txt", "w").write(" ".join(args))
 own = [l for l in open("solute.pdb") if l.startswith("ATOM")]
 moved = [l[:17] + "XXX" + l[20:30] + "%8.3f" % (float(l[30:38]) + 2.0) + l[38:46] + "%8.3f" % (float(l[46:54]) + {dz}) + l[54:] for l in own]
-rest = ["ATOM      1  C1  PA    1    %8.3f%8.3f%8.3f  1.00  0.00\\n" % ({x}, 0, 0), "ATOM      2  O   WAT   2      20.000  20.000  20.000\\n"]
+rest = ["ATOM      1  C1  {lipid:<3s}   1    %8.3f%8.3f%8.3f  1.00  0.00\\n" % (12, 0, 0), "ATOM      2  O   WAT   2      20.000  20.000  20.000\\n"]
 open("packed.pdb", "w").writelines(moved + rest)
 open("packmol.inp", "w").write("tolerance 2.0\\npbc -30.0 -31.0 -40.0 30.0 31.0 42.0\\n")
 '''
 
 
-def _pack(tmp_path: Path, monkeypatch, dz=0.0, x=12.0, text="{POPE: 3, POPG: 1}"):
+def _pack(tmp_path: Path, monkeypatch, dz=0.0, lipid="PA", text="{POPE: 3, POPG: 1}"):
     import os
     import sys
     from mdflow.membrane import pack
     tool = tmp_path / "bin" / "packmol-memgen"
     tool.parent.mkdir()
-    tool.write_text(FAKE.format(python=sys.executable, dz=dz, x=x))
+    tool.write_text(FAKE.format(python=sys.executable, dz=dz, lipid=lipid))
     tool.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tool.parent}{os.pathsep}{os.environ['PATH']}")
     solute = tmp_path / "dry.pdb"
@@ -237,11 +237,61 @@ def test_the_leaflets_go_to_the_builder_lower_first(tmp_path: Path, monkeypatch)
 
 @pytest.mark.parametrize("change, message", [
     ({"dz": 1.0}, "along the normal"),
-    ({"x": 3.5}, "0.00 A from the solute"),
+    ({"lipid": "WAT"}, "holds no lipid"),
 ])
 def test_a_packing_that_went_wrong_is_refused(tmp_path: Path, monkeypatch, change, message) -> None:
     with pytest.raises(RuntimeError, match=message):
         _pack(tmp_path, monkeypatch, **change)
+
+
+def _ring_system(chain, ring_residue=("PHE", 6), shift=0.0):
+    """32 lipids far from a flat ring of six atoms at the origin, and two bonded atoms of the first tail
+    at the positions `chain`."""
+    import parmed as pmd
+    top, xyz = pmd.Structure(), []
+
+    def add(name, n, number, where):
+        atoms = [pmd.Atom(name=f"C{k}", atomic_number=6) for k in range(n)]
+        for atom, x in zip(atoms, where):
+            top.add_atom(atom, name, number)
+            xyz.append(x)
+        return atoms
+
+    def bond(atoms):
+        top.bonds.extend(pmd.Bond(a, b) for a, b in atoms)
+    turn = np.arange(6) * np.pi / 3
+    corners = np.stack([1.39 * np.cos(turn), 1.39 * np.sin(turn), 0 * turn], axis=1)
+    name, n = ring_residue
+    far = [[40 + 3 * k, 40, 0] for k in range(n - 6)]
+    ring = add(name, n, 1, [*corners, *far]) if name == "PHE" else None
+    number = 2
+    for i in range(32):
+        for k, (lipid, size) in enumerate(LIPID):
+            where = [[20 + i, 20 + 3 * k, 20 + j] for j in range(size)]
+            if i == k == 0:
+                where[:2] = chain
+            atoms = add(lipid, size, number, where)
+            if i == k == 0:
+                bond([atoms[:2]])
+            number += 1
+    if ring is None:
+        ring = add(name, n, number, [*corners, *far])
+    bond((ring[k], ring[(k + 1) % 6]) for k in range(6))
+    top.coordinates = np.array(xyz, dtype=float) + shift
+    top.box = [100.0, 100.0, 100.0, 90.0, 90.0, 90.0]
+    return top
+
+
+@pytest.mark.parametrize("shift", [0.0, 99.5])
+@pytest.mark.parametrize("chain, pierced", [
+    ([[0.2, 0.1, -0.7], [0.0, 0.3, 0.8]], True),         # through the ring
+    ([[2.0, 0.0, -0.7], [2.0, 0.0, 0.8]], False),        # beside it, 0.9 A from an atom
+    ([[0.0, 0.0, 0.8], [0.0, 0.0, 2.3]], False),         # above it
+])
+def test_a_lipid_through_a_ring_is_found(chain, pierced, shift) -> None:
+    from mdflow.membrane import pierced_rings
+    assert pierced_rings(_ring_system(chain, shift=shift)) == (["PHE 1 by PA 2"] if pierced else [])
+    assert pierced_rings(_ring_system(chain, ("CHL", 74), shift)) == (["CHL 97 by PA 1"] if pierced else [])
 
 
 def test_mmpbsa_is_skipped(tmp_path: Path) -> None:

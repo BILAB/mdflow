@@ -9,7 +9,8 @@ For an enzyme, transporter or receptor that sits in a lipid bilayer. A soluble e
    endoplasmic reticulum `{POPC: 2, POPE: 1}`. Write in the report that a mixture stands for the membrane.
 2. **Orientation.** Look for the enzyme in OPM. If it is there, fit the complex onto that entry and keep
    `orientation: input`. If not, use the entry of a relative or the PPM server. Use `memembed` as a last resort, and
-   look at the side on which each loop and the active site end up.
+   look at the side on which each loop and the active site end up: it always puts the N-terminus at z < 0, which turns
+   a receptor with an outer N-terminus upside down. Leaflets of different composition are refused with it.
 3. **Which part is in the model.** An N-terminal anchor missing from the crystal or cut from the sequence changes the
    depth at which the domain sits. Say so if it is missing.
 4. **Length.** Propose an equilibration of about 50 ns ([run_md.md](run_md.md#equilibrate-c_eq)).

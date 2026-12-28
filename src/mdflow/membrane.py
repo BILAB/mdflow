@@ -67,10 +67,13 @@ def apply_settings(cfg: Dict[str, Any], user_cfg: Dict[str, Any], path: Path) ->
         if not written.get("lipids"):
             raise ValueError(f"{path}: membrane.lipids is required. The composition depends on the organism and on "
                              f"the membrane, so mdflow has no default. Starting points: {EXAMPLES}")
-        leaflets(written["lipids"], f"{path}: membrane.lipids")
+        lower, upper = leaflets(written["lipids"], f"{path}: membrane.lipids")
         mem = cfg["membrane"]
         if mem["orientation"] not in ("input", "memembed"):
             raise ValueError(f"{path}: membrane.orientation must be input or memembed, got {mem['orientation']!r}")
+        if mem["orientation"] == "memembed" and lower != upper:
+            raise ValueError(f"{path}: membrane.orientation: memembed always puts the N-terminus on the lower side, so "
+                             f"the leaflets could be exchanged. Orient the protein first, and use orientation: input")
         for key in ("margin_A", "water_A"):
             if not mem[key] > 0:
                 raise ValueError(f"{path}: membrane.{key} must be positive")

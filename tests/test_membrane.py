@@ -46,6 +46,7 @@ def test_written_settings_are_kept_and_reported(tmp_path: Path, capsys) -> None:
     (PDB + "membrane: {lipids: {upper: {POPC: 1}}}\n", "both upper and lower"),
     (PDB + "membrane: {lipids: {POPC: 1}, orientation: opm}\n", "input or memembed"),
     (PDB + "membrane: {lipids: {POPC: 1}, water_A: 0}\n", "water_A must be positive"),
+    (PDB + "membrane: {lipids: {upper: {POPC: 1}, lower: {POPS: 1}}, orientation: memembed}\n", "N-terminus"),
     (POPC + "solvent: {buffer_A: 12}\n", "membrane.margin_A"),
     (POPC + "md: {engine: openmm}\n", "Berendsen"),
     (PDB + "membrane: {lipid: {POPC: 1}}\n", "did you mean 'lipids'"),

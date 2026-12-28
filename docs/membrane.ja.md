@@ -17,7 +17,7 @@ AmberTools に含まれる `packmol-memgen` が、水素を付けた溶質の周
 | `membrane.orientation` | 用途 |
 |---|---|
 | `input`（デフォルト） | `input.pdb` の座標がすでに膜の座標系にある場合。[OPM データベース](https://opm.phar.umich.edu/)の構造と、その PPM サーバーの出力が該当します。`DUM` 原子は削除してください |
-| `memembed` | `packmol-memgen` が疎水性の表面からタンパク質の位置を決めます。MD の前に `a_top/complex.pdb` で結果を確認してください |
+| `memembed` | `packmol-memgen` が疎水性の表面からタンパク質の位置を決めます。N 末端は常に下側（z < 0）に置かれます。MD の前に `a_top/complex.pdb` で結果を確認してください |
 
 予測した複合体は、その酵素または近縁の酵素の OPM の構造に重ね合わせてください。N 末端に膜アンカーを持つ酵素では、アンカーをモデルに残します。
 
@@ -39,6 +39,8 @@ membrane:
     upper: { POPC: 1 }           # z > 0
     lower: { POPE: 3, POPS: 1 }
 ```
+
+OPM の構造では、O という名前の `DUM` 原子が膜の外側を示します（4TQ3 と 3UON では z > 0）。`memembed` ではタンパク質の上下が逆になる場合があるため、上下の層で組成が異なるときは `orientation: input` が必要です。
 
 | キー | デフォルト値 | 意味 |
 |---|---|---|

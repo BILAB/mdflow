@@ -20,7 +20,7 @@ adds the salt to the water as in a system without a membrane.
 | `membrane.orientation` | use |
 |---|---|
 | `input` (default) | `input.pdb` is already in the frame of the membrane. The entries of the [OPM database](https://opm.phar.umich.edu/) and the output of its PPM server are; delete their `DUM` atoms |
-| `memembed` | `packmol-memgen` places the protein by its hydrophobic surface. Look at the result in `a_top/complex.pdb` before the MD |
+| `memembed` | `packmol-memgen` places the protein by its hydrophobic surface, always with the N-terminus on the lower side (z < 0). Look at the result in `a_top/complex.pdb` before the MD |
 
 Fit a predicted complex onto the OPM entry of the enzyme or of a relative. Keep an N-terminal anchor in the model if
 the enzyme has one.
@@ -44,6 +44,9 @@ membrane:
     upper: { POPC: 1 }           # z > 0
     lower: { POPE: 3, POPS: 1 }
 ```
+
+The `DUM` atoms named O in an OPM entry mark the outer side of the membrane (z > 0 in 4TQ3 and 3UON).
+Leaflets of different composition need `orientation: input`, because `memembed` can turn the protein upside down.
 
 | key | default | meaning |
 |---|---|---|

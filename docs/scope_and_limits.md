@@ -21,7 +21,7 @@ equivalence. See `skills/mdflow/forcefield_setup.md` for the preparation routes.
 
 If you need a different stack:
 
-- **CHARMM36m force field** (membrane / lipid / glycan systems) or
+- **CHARMM36m force field** (for example for lipids or glycans that Lipid21 and GLYCAM lack) or
   **free-form OpenMM scripting**: use OpenMM directly.
   OpenMM reads AMBER `parm7` and CHARMM `psf` through the same API, so the
   `a_top` stage output of this package is reusable as input. (`md.engine: openmm`
@@ -70,6 +70,8 @@ What can still stop or mislead a run, and what to do about it.
   prepared, bond-validated AMBER topology for those inputs and give it as
   `input.parm7`. A metal LINK must be resolved explicitly; an mmCIF
   metal-coordination annotation is not a covalent bond.
+- **Membranes** are planar bilayers of Lipid21 lipids, run with pmemd or sander and without the `mmpbsa` stage
+  ([Membrane proteins](membrane.md#limits)).
 - **An interrupted `--force` rerun** (a stage, or `prepare`) must be redone with `--force`
   before resuming. Before changing outputs, mdflow writes `.recompute_incomplete.json` and
   archives previous stage artifacts and logs under that stage's `.previous/run-*/`.

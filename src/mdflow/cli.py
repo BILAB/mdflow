@@ -166,6 +166,21 @@ def gate(config_path: str, workdir: Optional[str], replica: Optional[int]) -> No
 @_config_opt
 @_workdir_opt
 @_replica_opt
+def membrane(config_path: str, workdir: Optional[str], replica: Optional[int]) -> None:
+    """Write the area and thickness of the bilayer in every frame to repNN/membrane.tsv."""
+    from .membrane import has_membrane, write_series
+    cfg = _load(config_path)
+    if not has_membrane(cfg):
+        raise click.ClickException("system.yaml has no membrane section")
+    base = _workdir(cfg, workdir)
+    for rundir in pipeline.replica_dirs(cfg, base, replica):
+        click.echo(str(write_series(base / "a_top" / "complex.parm7", rundir)))
+
+
+@cli.command()
+@_config_opt
+@_workdir_opt
+@_replica_opt
 def status(config_path: str, workdir: Optional[str], replica: Optional[int]) -> None:
     """Print, per replica, which stages finished (or were skipped)."""
     cfg = _load(config_path)

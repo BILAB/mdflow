@@ -1,6 +1,6 @@
 ---
 name: mdflow
-description: Prepare and run AMBER molecular dynamics for an enzyme–substrate complex, analyze RMSD, RMSF, PCA, chemistry-specific NACs, and MM/PBSA, sample actual snapshots, and generate reproducible reports. Structure prediction and docking belong to pairzyme. Not for reaction barriers, membrane construction, or enhanced-sampling free energies.
+description: Prepare and run AMBER molecular dynamics for an enzyme–substrate complex, in water or in a lipid bilayer, analyze RMSD, RMSF, PCA, chemistry-specific NACs, and MM/PBSA, sample actual snapshots, and generate reproducible reports. Structure prediction and docking belong to pairzyme. Not for reaction barriers or enhanced-sampling free energies.
 ---
 
 # Enzyme–substrate MD, analysis, and reports
@@ -19,6 +19,8 @@ Do not substitute an inhibitor or product for the requested substrate.
   Stop on unsupported bonds or absent parameters rather than silently deleting
   the affected molecule. Metal bonding cannot be inferred from proximity alone.
   A system built with another tool is given as `input.parm7` and `input.rst7`.
+- For a membrane protein, read [membrane.md](membrane.md) before anything is built: the
+  composition of the bilayer and the orientation are the user's decisions.
 - Read [forcefield_setup.md](forcefield_setup.md) for the default GAFF2/ABCG2
   setup for organic substrates and optional RESP or AM1-BCC routes. Use
   [mdflow-parameters](../mdflow-parameters/SKILL.md) when

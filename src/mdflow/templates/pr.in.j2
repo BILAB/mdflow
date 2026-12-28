@@ -4,7 +4,7 @@
   dt={{ dt }}, nstlim={{ nstlim }},
   ntc=2, ntf=2, ig={{ ig }},
   cut={{ cut }}, tol={{ tol }},
-  ntb=2, ntp=1, barostat={{ barostat }},
+  ntb=2, ntp={{ ntp | default(1) }}, barostat={{ barostat }},
   ntpr={{ ntpr }}, ntwr={{ ntwr }}, ntwx={{ ntwx }},
   ntt=3, gamma_ln={{ gamma_ln }},{% if not irest %} tempi={{ temp }},{% endif %} temp0={{ temp }},
   ioutfm=1, iwrap={{ 0 if nmropt else 1 }}, nmropt={{ nmropt }},

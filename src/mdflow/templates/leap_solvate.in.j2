@@ -24,8 +24,10 @@ mol = loadPDB {{ pdb_in }}
 {% for i, j in ss_bonds -%}
 bond mol.{{ i }}.SG mol.{{ j }}.SG
 {% endfor %}
+{% if membrane is not defined -%}
 center mol
 solvateBox mol {{ water_box }} {{ buffer_A }}
+{% endif -%}
 charge mol
 
 saveAmberParm mol {{ parm_out }} {{ rst_out }}

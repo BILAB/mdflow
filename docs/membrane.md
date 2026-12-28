@@ -1,0 +1,96 @@
+# Membrane proteins
+
+English | [日本語](membrane.ja.md)
+
+With a `membrane` section in `system.yaml`, `prepare` places the solute in a planar lipid bilayer, and
+the MD stages use the settings of the lipid force field Lipid21.
+
+```yaml
+input: { pdb: complex.pdb }      # z is the normal of the membrane, z = 0 its middle
+membrane:
+  lipids: { POPE: 3, POPG: 1 }   # proportions, the same in both leaflets
+```
+
+`packmol-memgen`, which is part of AmberTools, packs the bilayer and the water around the solute with
+its hydrogens. This took 20 minutes for systems of 70,000 atoms. mdflow keeps the names, order and arrangement of the solute, and
+adds the salt to the water as in a system without a membrane.
+
+## orientation of the protein
+
+| `membrane.orientation` | use |
+|---|---|
+| `input` (default) | `input.pdb` is already in the frame of the membrane. The entries of the [OPM database](https://opm.phar.umich.edu/) and the output of its PPM server are; delete their `DUM` atoms |
+| `memembed` | `packmol-memgen` places the protein by its hydrophobic surface. Look at the result in `a_top/complex.pdb` before the MD |
+
+Fit a predicted complex onto the OPM entry of the enzyme or of a relative. Keep an N-terminal anchor in the model if
+the enzyme has one.
+
+## lipids
+
+The composition depends on the organism and on the membrane. mdflow has no default and stops without `lipids`. Starting points:
+
+| membrane | `lipids` |
+|---|---|
+| bacterial inner membrane | `{ POPE: 3, POPG: 1 }` |
+| endoplasmic reticulum | `{ POPC: 2, POPE: 1 }` |
+| plain test bilayer | `{ POPC: 1 }` |
+
+The names are those of `packmol-memgen --available_lipids`. Lipid21 has the head groups PC, PE, PG, PS, PA and sphingomyelin,
+and cholesterol (`CHL1`); other sterols, such as ergosterol, are refused. Leaflets of different composition are written as
+
+```yaml
+membrane:
+  lipids:
+    upper: { POPC: 1 }           # z > 0
+    lower: { POPE: 3, POPS: 1 }
+```
+
+| key | default | meaning |
+|---|---|---|
+| `margin_A` | 15.0 | least distance (Å) from the protein to the sides of the box |
+| `water_A` | 17.5 | water (Å) above and below the protein and the bilayer |
+
+## settings that change with a membrane
+
+The values are those of the validation of Lipid21 ([Dickson et al. 2022](https://doi.org/10.1021/acs.jctc.1c01217)). A value
+that you write in `system.yaml` is kept.
+
+| setting | in water | with a membrane |
+|---|---|---|
+| protein and water | ff19SB, OPC | ff14SB, TIP3P |
+| pressure coupling | Monte Carlo, isotropic | Berendsen (`barostat: 1`, 1 ps); x and y together, z on its own, no surface tension |
+| `gamma_ln` | 2 ps⁻¹ | 1 ps⁻¹ |
+
+With the Monte Carlo barostat, the area per lipid of Lipid21 is lower by 3.8 Å² on average, and its authors
+recommend the Berendsen barostat. ff14SB is the AMBER protein force field for TIP3P.
+
+The lipids count as solvent: they move in the first minimization, and only the solute is held by the positional restraints
+of the equilibration. The stages are the same as in water. An equilibration of about 50 ns is recommended
+([equilibration length](running.md#equilibration-length)).
+
+## checks
+
+- `prepare` stops if a lipid atom is closer than 1.7 Å to the solute. A lipid tail through an aromatic ring always is.
+- `a_top/prepare_summary.json` gives the phospholipids per leaflet and the distance between periodic images of the solute,
+  in the plane and along the normal.
+- The equilibration gate records the area of the box, the distance between the phosphorus planes and the water in the core.
+  It sets no bound on them, because they depend on the composition and on the protein.
+- `mdflow membrane -c system.yaml` writes these values for every saved frame to `repNN/membrane.tsv`. Start the
+  analysis of the production where the area no longer drifts.
+
+## a bilayer built elsewhere
+
+For a topology that holds a Lipid21 bilayer, for example from CHARMM-GUI in AMBER format, give `input.parm7` and
+`input.rst7` ([systems built elsewhere](imported_systems.md)) and an empty section:
+
+```yaml
+membrane: {}
+```
+
+`prepare` stops if a topology holds a bilayer and the section is missing, because the box would be scaled as in water.
+
+## limits
+
+- One planar bilayer in the xy plane. Curved membranes, vesicles and nanodiscs are not built.
+- `md.engine: openmm` is refused, because OpenMM has no Berendsen barostat.
+- The `mmpbsa` stage is skipped. Its implicit solvent is water on all sides of the complex.

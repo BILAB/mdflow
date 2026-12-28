@@ -25,6 +25,7 @@ from . import topology, minimize, equilibrate, restrained, production, mmpbsa, g
 from . import restraints as rlib
 from .config import entry_stage
 from .mdstage import INCOMPLETE, check_dependencies, check_incomplete
+from .membrane import has_membrane
 from .completion import (completed_prefix, eq_stems, pre_pr_stems, prod_stems,
                          redo_cmd, rest_pr_stems, stage_finished)
 
@@ -46,6 +47,8 @@ def skip_reason(cfg: Dict, stage: str) -> str | None:
     if stage in STAGE_DIRS and stage not in ("prepare", "mmpbsa") \
             and STAGES.index(stage) < STAGES.index(entry):
         return f"input.start is {entry}"
+    if stage == "mmpbsa" and has_membrane(cfg):
+        return "the implicit solvent of mmpbsa is water on all sides, which a bilayer is not"
     if stage not in ("rest_pr", "pre_pr"):
         return None
     if not rlib.has_restraints(cfg):
@@ -60,7 +63,8 @@ def script_options(cfg: Dict) -> Dict:
     return {"skip": tuple(s for s in STAGES if skip_reason(cfg, s)),
             "build": not cfg["input"].get("parm7"),
             "gate": cfg["md"]["gate"].get("enabled", True),
-            "join": len(prod_stems(cfg)) > 1}
+            "join": len(prod_stems(cfg)) > 1,
+            "membrane": has_membrane(cfg)}
 
 
 def _eq_done(eq_dir: Path, cfg: Dict | None = None) -> Path | None:
@@ -162,7 +166,7 @@ def _run_pipeline(cfg: Dict, workdir: Path, from_stage: str, to_stage: str, forc
         reason = skip_reason(cfg, entry)
         if reason:
             raise ValueError(f"input.start is {entry}, but that stage does not run ({reason})")
-        if end == STAGES.index("mmpbsa") and not cfg["mmpbsa"].get("ligand_mask"):
+        if end == STAGES.index("mmpbsa") and not cfg["mmpbsa"].get("ligand_mask") and not skip_reason(cfg, "mmpbsa"):
             raise ValueError("mmpbsa.ligand_mask is required to run mmpbsa with input.parm7 (the "
                              "AMBER mask of the ligand residues, e.g. ':291'); or stop earlier "
                              "with --to production")
@@ -274,7 +278,11 @@ def _run_pipeline(cfg: Dict, workdir: Path, from_stage: str, to_stage: str, forc
         check_dependencies(d, stems, parm, prev, stage=stage, engine_name=cfg["md"].get("engine", "pmemd"))
         prev = fin
 
-    if end == STAGES.index("mmpbsa"):
+    if end == STAGES.index("mmpbsa") and skip_reason(cfg, "mmpbsa"):
+        reason = skip_reason(cfg, "mmpbsa")
+        results["mmpbsa"] = f"{SKIPPED}: {reason}"
+        track.skipped("mmpbsa", reason)
+    elif end == STAGES.index("mmpbsa"):
         d_pr = rundir / STAGE_DIRS["production"]
         traj = topology.input_trajectory(cfg, rep) if entry == "mmpbsa" else _prod_traj(d_pr, cfg)
         if traj is None:
@@ -322,7 +330,9 @@ def status(workdir: Path, cfg: Dict | None = None, rundir: Path | None = None) -
             # no equilibration by mdflow (input.start after it): no gate either
             out["gate"] = out[stage] if reason else (
                 json.loads(g.read_text())["passed"] if g.is_file() else None)
-    out["mmpbsa"] = bool(mmpbsa.result_methods(rundir / STAGE_DIRS["mmpbsa"]))
+    reason = skip_reason(cfg, "mmpbsa")
+    out["mmpbsa"] = (f"{SKIPPED}: {reason}" if reason
+                     else bool(mmpbsa.result_methods(rundir / STAGE_DIRS["mmpbsa"])))
     return out
 
 

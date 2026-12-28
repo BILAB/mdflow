@@ -11,6 +11,7 @@ from typing import Dict, List
 
 from . import render, pdb as pdblib, restraints as rlib
 from .mdstage import run_segments, segment_seed
+from .membrane import coupling
 
 
 def _run(cmd: List[str], cwd: Path) -> None:
@@ -90,7 +91,7 @@ def run_equilibrate(cfg: Dict, workdir: Path, parm: Path, prev_rst: Path,
         )
 
     common = dict(
-        dt=eq["dt"], cut=eq["cut"], gamma_ln=eq["gamma_ln"], barostat=eq["barostat"],
+        dt=eq["dt"], cut=eq["cut"], gamma_ln=eq["gamma_ln"], barostat=eq["barostat"], **coupling(cfg),
         ntpr=eq["ntpr"], ntwx=eq["ntwx"], ntwr=eq["ntwr"],
         restraint_mask=restraint_mask,
         nmropt=nmropt, disang="disang.rst",

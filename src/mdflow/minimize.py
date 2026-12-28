@@ -96,7 +96,7 @@ def _check_lipids(top, quads, before, rst: Path) -> None:
     state = _read_restart(rst)
     turned = abs((torsions(state.coordinates, quads, state.box) - before + 180) % 360 - 180) > 90
     if turned.any():
-        atoms = [top.atoms[quads[k][1]] for k in turned.nonzero()[0]]
+        atoms = [top.atoms[i] for i in dict.fromkeys(quads[k][1] for k in turned.nonzero()[0])]
         raise RuntimeError(f"the minimisation changed the configuration of {len(atoms)} double bond(s) or stereocentre(s) "
                            f"of the lipids: {', '.join(f'{a.residue.name} {a.residue.idx + 1} {a.name}' for a in atoms[:5])}. "
                            f"Lipids of the packed bilayer overlap there. Change membrane.margin_A by 1 A and run "

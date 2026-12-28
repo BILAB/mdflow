@@ -149,15 +149,17 @@ def check_presence(cfg: Dict[str, Any], parm: Path) -> None:
 
 
 def lipid_configurations(top) -> List[Tuple[int, int, int, int]]:
-    """Four atom indices for every double bond and every stereocentre of the bilayer, whose torsion
-    tells cis from trans and one enantiomer from the other."""
+    """Four atom indices, whose torsion tells cis from trans and one enantiomer from the other: one set
+    for every double bond of the bilayer, and two for every stereocentre. The second holds the fourth
+    partner, which can pass between the other three while those keep their places."""
     out = []
     for molecule in lipid_molecules([(r.name, len(r.atoms)) for r in top.residues]):
         for atom in (a for k in molecule for a in top.residues[k].atoms if a.atomic_number == 6):
             heavy = sorted((b for b in atom.bond_partners if b.atomic_number > 1), key=lambda b: b.idx)
             methyls = [b for b in heavy if sum(x.atomic_number == 1 for x in b.bond_partners) == 3]
             if len(atom.bond_partners) == 4 and len(heavy) > 2 and len(methyls) < 2:
-                out.append((heavy[0].idx, atom.idx, heavy[1].idx, heavy[2].idx))
+                fourth = next(b for b in atom.bond_partners if b not in heavy[:3])
+                out += [(heavy[0].idx, atom.idx, heavy[1].idx, b.idx) for b in (heavy[2], fourth)]
             if len(atom.bond_partners) == 3:
                 for other in heavy:
                     if other.idx > atom.idx and other.atomic_number == 6 and len(other.bond_partners) == 3:

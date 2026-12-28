@@ -321,15 +321,17 @@ def test_the_minimisation_holds_the_configuration_of_the_lipids(shift, monkeypat
     from mdflow.membrane import hold_configurations, lipid_configurations, torsions
     top, at = _lipid_with_marks()
     quads = lipid_configurations(top)
-    assert quads == [tuple(at[n] for n in names) for names in (("C1", "C2", "C3", "C4"), ("C11", "C10", "C12", "C13"))]
+    assert quads == [tuple(at[n] for n in names) for names in (
+        ("C1", "C2", "C3", "C4"), ("C11", "C10", "C12", "C13"), ("C11", "C10", "C12", "C14"))]
     xyz, box = np.zeros((len(top.atoms), 3)), [60.0, 60.0, 60.0]
     for name, x in {"C1": (-0.7, 1.2, 0), "C2": (0, 0, 0), "C3": (1.3, 0, 0), "C4": (2.0, 1.2, 0), "C10": (0, 0, 9),
-                    "C11": (0, 0, 10.5), "C12": (1.4, 0, 8.5), "C13": (-0.7, 1.2, 8.5)}.items():
+                    "C11": (0, 0, 10.5), "C12": (1.4, 0, 8.5), "C13": (-0.7, 1.2, 8.5), "C14": (-0.5, -0.9, 8.6)}.items():
         xyz[at[name]] = x
-    trans, mirror = xyz.copy(), xyz.copy()
+    trans, mirror, slipped = xyz.copy(), xyz.copy(), xyz.copy()
     trans[at["C4"]] = (2.0, -1.2, 0)
-    mirror[at["C13"]] = (-0.7, -1.2, 8.5)
-    xyz, trans, mirror = (np.mod(x + shift, 60.0) for x in (xyz, trans, mirror))      # atoms on both sides of a face
+    mirror[at["C13"]], mirror[at["C14"]] = (-0.7, -1.2, 8.5), (-0.5, 0.9, 8.6)
+    slipped[at["C14"]] = (-0.2, 0.9, 8.0)        # only the hydrogen went to the other side
+    xyz, trans, mirror, slipped = (np.mod(x + shift, 60.0) for x in (xyz, trans, mirror, slipped))      # atoms on both sides of a face
     before = torsions(xyz, quads, box)
     assert before[0] == pytest.approx(0.0, abs=1e-6) and abs(before[1]) == pytest.approx(120, abs=5)
 
@@ -339,7 +341,8 @@ def test_the_minimisation_holds_the_configuration_of_the_lipids(shift, monkeypat
     with pytest.raises(ValueError, match="only distances"):
         parse_disang(hold_configurations(quads, before))
 
-    for after, message in ((xyz, None), (trans, "OL 3 C2"), (mirror, "OL 3 C10")):
+    for after, message in ((xyz, None), (trans, "1 double.* OL 3 C2"), (mirror, "1 double.* OL 3 C10"),
+                           (slipped, "1 double.* OL 3 C10")):
         monkeypatch.setattr(topology, "_read_restart", lambda _: SimpleNamespace(coordinates=after, box=box))
         if message is None:
             minimize._check_lipids(top, quads, before, Path("min2.rst7"))

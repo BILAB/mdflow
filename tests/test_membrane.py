@@ -89,6 +89,27 @@ def test_the_pressure_coupling_of_each_stage(tmp_path: Path) -> None:
         assert "ntp=1, barostat=1" in render.render(name, common)
 
 
+def test_restrained_stages_of_a_membrane_run_with_pmemd(tmp_path: Path, monkeypatch) -> None:
+    """Before each restrained stage the pipeline reads the restraints from the input of pmemd, which
+    has the settings of the bilayer in it as well."""
+    pytest.importorskip("openmm")
+    from test_imaging import _two_chains
+
+    from mdflow import mdstage, render
+    from mdflow.membrane import coupling
+    from mdflow.openmm_engine import write_rst7
+    parm, true, split = _two_chains(tmp_path)
+    write_rst7(str(tmp_path / "start.rst7"), split, None, [40.0] * 3 + [90.0] * 3, 0.0, "t")
+    text = render.render("eq_npt.in.j2", dict(
+        dt=0.002, cut=10.0, gamma_ln=1.0, barostat=1, ntpr=1, ntwx=1, ntwr=1, nstlim=10, nmropt=0, ig=1, temp=300.0,
+        restraint_wt=10.0, restraint_mask=":1-2", irest=1, ntx=5, **coupling(_config(tmp_path, POPC))))
+    calls = []
+    monkeypatch.setattr(mdstage, "record_run", lambda *args, **kwargs: None)
+    mdstage.run_segments(tmp_path, ["md2"], {"md2": text}, parm, tmp_path / "start.rst7", ["pmemd.cuda"],
+                         lambda cmd, cwd: calls.append(cmd), ref=True, validate=lambda d, stem: bool(calls))
+    assert len(calls) == 1 and (tmp_path / "md2.in").read_text() == text
+
+
 def _parm(path: Path, residues) -> Path:
     """The sections of a parm7 that give residue names and sizes."""
     first, names, pointers = 1, [], []

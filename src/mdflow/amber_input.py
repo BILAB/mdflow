@@ -72,8 +72,12 @@ class MdIn:
         return self.cntrl.get(key, default)
 
 
-def parse_mdin(text: str) -> MdIn:
-    """Parse an mdin text: title line, &cntrl / &ewald / &wt groups, KEY=file lines."""
+def parse_mdin(text: str, *, for_openmm: bool = True) -> MdIn:
+    """Parse an mdin text: title line, &cntrl / &ewald / &wt groups, KEY=file lines.
+
+    A &cntrl key that the OpenMM engine does not know is an error. `for_openmm=False` keeps it, to
+    look a value up in an input that pmemd or sander runs.
+    """
     lines = text.splitlines()
     title = lines[0].strip() if lines else ""
     body = "\n".join(lines[1:])
@@ -93,7 +97,7 @@ def parse_mdin(text: str) -> MdIn:
         else:
             raise ValueError(f"mdin namelist &{name} is not supported by this engine")
     unknown = sorted(set(cntrl) - SUPPORTED_CNTRL - IGNORED_CNTRL)
-    if unknown:
+    if unknown and for_openmm:
         raise ValueError(f"mdin &cntrl key(s) not supported by this engine: {', '.join(unknown)}")
     files = {}
     for line in body.splitlines():

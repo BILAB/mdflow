@@ -6,14 +6,18 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-29
+
+The changes below are relative to mdflow 0.2.0.
+
 ### Added
 
 - Membrane proteins. With `membrane: {lipids: {POPE: 3, POPG: 1}}`, `prepare` packs a planar bilayer and water around the
   solute with `packmol-memgen` of AmberTools. The stages then use the settings with which Lipid21 was validated: ff14SB,
-  TIP3P, and Berendsen pressure coupling with x and y together and z on its own. The composition has no default.
-  `prepare` stops if a lipid passes through a ring, and the minimization stops if a double bond or a stereocentre of a
-  lipid has changed.
-- `mdflow membrane` writes the area and the thickness of the bilayer in every saved frame.
+  TIP3P, and Berendsen pressure coupling with x and y together and z on its own (zero surface tension). The composition
+  has no default. When building from `input.pdb`, `prepare` stops if a lipid passes through a ring; the minimization
+  stops if a double bond or a stereocentre of a lipid has changed.
+- `mdflow membrane` writes the area, thickness and core water of the bilayer in every saved frame.
 
 ### Changed
 
@@ -573,5 +577,6 @@ no-op when `$AMBERHOME` unset, CLI `init` + `--with-cofactor` integration.
   MD are explicitly out of scope (use OpenMM via the `molecular-dynamics`
   skill or `gmx_MMPBSA` instead — see README).
 
+[1.0.0]: https://github.com/BILAB/mdflow/releases/tag/v1.0.0
 [0.2.0]: https://github.com/BILAB/mdflow/releases/tag/v0.2.0
 [0.1.0]: https://github.com/BILAB/mdflow/releases/tag/v0.1.0

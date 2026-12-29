@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["molecular-dynamics", "MMPBSA", "AMBER", "pmemd", "OpenMM", "cuPotential", "protein-ligand", "free-energy", "MCP", "structural-biology"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",

@@ -6,7 +6,7 @@
 
 **mdflow** は水溶性および膜埋め込み型の酵素–基質複合体を対象に、1 つの構造ファイルと 1 つの `system.yaml` から **AMBER 力場による分子動力学（MD）** を実行するパッケージです。トポロジー構築、`pmemd`・`sander`・OpenMM（NVIDIA cuPotential 対応）による段階的 MD、**MM/PBSA**（Molecular Mechanics/Poisson–Boltzmann Surface Area）および **MM/GBSA**（Generalized Born）による結合エネルギー推定、トラジェクトリ解析、保存フレームからのスナップショット抽出、再現可能な HTML/Markdown 報告書の作成までを一貫して行います。Python パッケージ、CLI、agent skill の名前はいずれも `mdflow` です。
 
-<img src="docs/figures/overview.ja.svg" alt="1. 入力：system.yaml と構造（CIF または PDB）、または外部構築の parm7 と rst7。2. prepare が全レプリカ共通のトポロジーを a_top/ に 1 回構築（水系 ff19SB・OPC、または膜系 Lipid21 二重層）。3. 独立した各レプリカ（rep01〜rep03、ローカル実行または mdflow submit で HPC 投入）で minimize（2 段階）、equilibrate（NVT + 8 段 NPT、既定 1 ns・推奨 10〜50 ns）、次の MD 段の直前の平衡化 gate、拘束設定時のみ rest_pr（50 ns）と pre_pr（約 10 ns）、production（既定は拘束なし 200 ns）、mmpbsa（GB または PB、水系のみ）を実行。4. 軌跡 md.nc から mdflow analyze・mdflow sample・mdflow report で analysis/・snapshots/・report.html を生成し、膜系では mdflow membrane が断面積・厚さ・中央部の水を membrane.tsv に出力する。" width="840">
+<img src="docs/figures/overview.ja.svg" alt="1. 入力：system.yaml に加えて、酵素–基質複合体の構造（CIF または PDB）または外部構築済みの parm7 と rst7。2. prepare が CIF/PDB の複合体を溶媒和・中和し（ff19SB・OPC・GAFF2）、あるいは外部構築済みの parm7・rst7 を取り込んで、全レプリカ共通のトポロジーを a_top/ に 1 回書き出す。3. 独立した各レプリカ（rep01〜rep03、ローカル実行または mdflow submit で HPC 投入）で minimize（b_min/、2 段階）、equilibrate（c_eq/、NVT + 8 段 NPT、既定 1 ns・推奨 10〜50 ns）、次の MD 段の直前の平衡化 gate、拘束設定時のみ rest_pr（d_rest_pr/、50 ns）と pre_pr（e_pre_pr/、拘束の段階的解除、約 10 ns）、production（f_pr/、既定は拘束なし 200 ns）、mmpbsa（g_mmpbsa/、GB / PB 結合エネルギー）を実行。4. 軌跡 md.nc と analysis.yaml から mdflow analyze・mdflow sample・mdflow report で analysis/・snapshots/・report.html を生成する。" width="840">
 
 ## クイックスタート
 

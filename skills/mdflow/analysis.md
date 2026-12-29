@@ -49,9 +49,9 @@ without box data.
 Hydrogen bonds and water bridges use the nearest periodic image. Empty selections,
 nonfinite data, inconsistent topology and overlapping windows are errors.
 
-## Chemistry-specific geometry and NAC
+## Chemistry-specific geometry and near-attack conformations (NAC)
 
-Define named observables under `observables`:
+Define named observables under `observables`, then add `nac` criteria to classify saved frames as near-attack conformations (NACs):
 
 | `kind` | selection | value |
 | --- | --- | --- |
@@ -128,9 +128,7 @@ keep using `nac`.
 it reports:
 
 - The pooled fraction p with a block-bootstrap interval. Each continuous
-  segment is cut into blocks of `block_frames` frames, and the
-  blocks of all replicas are drawn with replacement, as many as there are,
-  `resamples` times. The interval covers the central `confidence` share of the
+  segment is cut into blocks of `block_frames` frames. Generate `resamples` bootstrap replicates; each replicate draws as many blocks as the original pooled set, with replacement. The interval covers the central `confidence` share of the
   resampled fractions
   ([Grossfield et al. 2019](https://doi.org/10.33011/livecoms.1.1.5067)).
 - −RT ln p in kcal/mol at `temperature_K`: the free energy of forming the NAC
@@ -344,8 +342,8 @@ mmpbsa:
   source: 'Approved endpoint calculation and model reference'
   applicability: 'Noncovalent substrate partition; cofactor retained in receptor'
   replicas:
-    - {id: rep01, status: parse, path: rep01/FINAL_RESULTS_MMPBSA.dat}
-    - {id: rep02, status: parse, path: rep02/FINAL_RESULTS_MMPBSA.dat}
+    - {id: rep01, status: parse, path: rep01/g_mmpbsa/RESULTS_MMPBSA.dat}
+    - {id: rep02, status: parse, path: rep02/g_mmpbsa/RESULTS_MMPBSA.dat}   # or actual path for external results
     - {id: rep03, status: failed, reason: 'Record the actual failed calculation'}
 ```
 
@@ -392,15 +390,29 @@ Use `--method uniform` to sample that frame.
 
 ## Sampling and delivery
 
+Analysis and sampling require AmberTools `cpptraj`; `mdflow report` also requires the optional `report` extra (`pip install -e '.[report]'`). All output paths must not already exist (`report -o` writes `<stem>.html`, `<stem>.md`, and `<stem>_assets/`, none of which may exist). `--seed` must be ≥ 0.
+
+Basic workflow (works with the opening `analysis.yaml`):
+
 ```bash
 mdflow analyze -a analysis.yaml -o analysis
 mdflow sample -a analysis -o snapshots --method uniform --count 5 --seed 17
-mdflow sample -a analysis -o cluster_snapshots --method cluster --count 5 --seed 17
-mdflow sample -a analysis -o nac_snapshots --method cluster --count 5 --seed 17 --nac-only
-mdflow sample -a analysis -o pose_snapshots --method rmsd --clustering pose --count 3 --seed 17
-mdflow sample -a analysis -o spread_snapshots --method spread --observable attack_distance --observable attack_angle --count 5 --seed 17 --nac-only
-mdflow sample -a analysis -o site_snapshots --method uniform --count 2 --seed 17 --per-replica --closest-waters 20 --closest-to ':311' --water-mask ':WAT'
 mdflow report -a analysis -o report.html --snapshots snapshots
+```
+
+Conditional sampling modes (require the corresponding `analysis.yaml` sections—`pca`, `nac`, `clustering`, or `observables`):
+
+```bash
+# PCA-space cluster sampling (requires available PCA)
+mdflow sample -a analysis -o cluster_snapshots --method cluster --count 5 --seed 17
+# NAC-only PCA-space sampling (requires configured `nac` and ≥ `--count` distinct qualifying PC vectors)
+mdflow sample -a analysis -o nac_snapshots --method cluster --count 5 --seed 17 --nac-only
+# RMSD-cluster representative sampling (`--clustering` required for `rmsd`, disallowed for other methods)
+mdflow sample -a analysis -o pose_snapshots --method rmsd --clustering pose --count 3 --seed 17
+# Observable-space spread sampling (`--observable` required for `spread`, disallowed for other methods)
+mdflow sample -a analysis -o spread_snapshots --method spread --observable attack_distance --observable attack_angle --count 5 --seed 17 --nac-only
+# Per-replica uniform sampling with closest waters (`--closest-waters`, `--closest-to`, `--water-mask` must be set together)
+mdflow sample -a analysis -o site_snapshots --method uniform --count 2 --seed 17 --per-replica --closest-waters 20 --closest-to ':311' --water-mask ':WAT'
 ```
 
 Outputs must be new. A requested NAC sample with too few eligible native frames

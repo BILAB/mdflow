@@ -1,9 +1,17 @@
-# g_mmpbsa: free energy + decomposition
+# MM/PBSA binding-energy estimates and decomposition (`g_mmpbsa/`)
 
-## what it runs
+Run AmberTools MM/PBSA (GB or PB, excluding entropy by default) on an aqueous production trajectory after choosing your receptor/ligand partition in `system.yaml`:
 
 ```bash
-ante-MMPBSA.py -p ../../a_top/complex.parm7 -s ':WAT,Na+,Cl-' -c complex.parm7 --radii mbondi3   # in repNN/g_mmpbsa/: solvated parm7 in, stripped ./complex.parm7 out
+mdflow mmpbsa -c system.yaml
+```
+
+## what it runs (schematic)
+
+Inside `repNN/g_mmpbsa/`, `mdflow mmpbsa` runs `ante-MMPBSA.py` followed by `MMPBSA.py.MPI` (or serial `MMPBSA.py`):
+
+```bash
+ante-MMPBSA.py -p ../../a_top/complex.parm7 -s ':WAT,Na+,Cl-' -c complex.parm7 --radii mbondi3   # solvated parm7 in, stripped ./complex.parm7 out
 ante-MMPBSA.py -p complex.parm7 -n :LIG_MIN-LIG_MAX \
     -l ligand.parm7 -r receptor.parm7 --radii mbondi3
 mpirun -np N MMPBSA.py.MPI -O -i mmpbsa_per_residue.in -o RESULTS_MMPBSA_PER_RESIDUE.dat -do DECOMP_MMPBSA_PER_RESIDUE.dat ...
@@ -36,18 +44,20 @@ scientific settings.
 
 ## key knobs
 
+When `receptor_chains`, `ligand_chains`, and `ligand_mask` are all omitted on a multi-chain `input.pdb`, mdflow defaults to the first solute chain as receptor and the second chain as ligand, and stops if the assignment is ambiguous (for example a dimer of equal chains, or a second polymer chain when a small molecule is also present). For a same-chain ligand or an `input.parm7`, use `mmpbsa.ligand_mask` instead (see below).
+
 ```yaml
 mmpbsa:
   method: gb                        # gb | pb
-  receptor_chains: [A]              # null = first chain
-  ligand_chains: [B]                # null = second chain
+  receptor_chains: [A]              # null = first solute chain (when unambiguous)
+  ligand_chains: [B]                # null = second solute chain (when unambiguous; see ligand_mask below)
   receptor_extra: [ATP, MG]         # cofactors that belong to receptor: residue name, or CHAIN:NUMBER ("C:402")
   startframe: 1                     # first md.nc frame to use
   endframe: null                    # null = last frame of the production trajectory
   interval: 1                       # stride
-  igb: 8                            # GB model (1, 2, 5, 7, 8)
-  saltcon: 0.15                     # M
-  radii: mbondi3                    # required for igb=8
+  igb: 8                            # GB model (1, 2, 5, 7, 8; 66 is also accepted without an automatic radii default)
+  saltcon: 0.15                     # M (when omitted, follows solvent.ion_concentration)
+  radii: mbondi3                    # when omitted, follows igb (1, 2, 5, 7, 8)
   decomp: [2, 4]                    # 2 = per-residue, 4 = pairwise, [] = none
   # strip_mask: ":WAT,Na+,Cl-"      # unset: also the other water and salt names of the topology
   verbose: 1
@@ -89,9 +99,9 @@ To run MM/PBSA alone on the trajectory of another run, set
 | 5 | OBC2 | mbondi2 |
 | 7 | GBn | bondi |
 | 8 | GB-Neck2 (default) | mbondi3 |
+| 66 | GBNSR6 | no automatic default (accepted by config; set `radii` explicitly) |
 
-Mismatching `igb` and `radii` produces silently wrong solvation energies —
-always set them as a pair.
+Mismatching `igb` and `radii` produces wrong solvation energies. When `radii` is omitted, mdflow selects the recommended radii above for `igb` 1, 2, 5, 7, and 8 (and warns if an explicit `radii` does not match); if you override `radii` explicitly, keep it paired with `igb`.
 
 ## Poisson-Boltzmann
 

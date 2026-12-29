@@ -1,27 +1,27 @@
 # mdflow pitfalls beyond the stage guides (symptom → cause → fix)
 
 Read before building a topology outside `mdflow prepare`, changing restraints or
-temperature, auditing or resuming a stage, or analysing with cpptraj.
+temperature, auditing or resuming a stage, or analyzing with cpptraj.
 
 ## Build
 
 - **Building outside the driver** → the driver's steps were left out (for example
-  fixing restraint water indices before minimisation) → look for the conda env and
-  the driver's stage list first, then check charge, ion counts, box and atom count
-  on **one** unit before widening. An exit code says none of that.
+  fixing restraint water indices before minimization) → look for the conda env and
+  the driver's stage list first, then validate charge, ion counts, box dimensions, and atom count
+  on **one** prepared system before submitting the rest. An exit code says none of that.
 - **NPT shrinks by 14 % and stops with `Periodic box dimensions have changed too
   much`** → a hand-written tleap build starts at about 0.8 g/cm³, because
   `solvateBox` leaves empty space between the periodic images → `prepare` shrinks
   the box to the atoms and removes the water that then overlaps at the faces
-  (about 0.91 g/cm³), and the first NPT stage is only 10 ps long. With
+  (about 0.91 g/cm³), and the first NPT segment is only 10 ps long. With
   `cut: 10`, pmemd divides each box edge into cells of at least 11 Å when a run
   starts, and stops when a cell becomes too narrow. In 76 runs with AMBER 24, the
   10 that stopped had cells of 10.53–10.69 Å in the last saved frame, after the
   box had shrunk by 4.3–8.5 %; the 66 that finished kept at least 10.54 Å. How
   much a box may shrink therefore depends on its edges.
   Running the same command again usually stops at the same place. For a build made elsewhere that
-  starts below about 0.9 g/cm³, split the first NPT stage further with
-  `md.equilibrate.npt_steps`: each new run divides the box again.
+  starts below about 0.9 g/cm³, split the first NPT segment further with
+  `md.equilibrate.npt_steps` and add the corresponding weights to `md.equilibrate.restraint_weights` so that `len(restraint_weights) == len(npt_steps) + 1` (including the NVT heating segment): each new run divides the box again.
 - **pmemd.MPI does not start** → the `mpirun` first on PATH (a conda Hydra build)
   is not the MPI that pmemd.MPI was linked against → put the matching MPI first on
   PATH and check `which mpirun`.
@@ -45,9 +45,9 @@ temperature, auditing or resuming a stage, or analysing with cpptraj.
 - **Strong overlaps although atoms and bonds match the source** → element, bond and
   hash checks cannot validate coordinates → match every hydrogen's real bonded
   partner against the geometrically nearest heavy atom across residue boundaries,
-  and measure non-bonded heavy-atom contacts in the original, built and minimised
+  and measure non-bonded heavy-atom contacts in the original, built, and minimized
   structures. LEaP-completed atoms and original crystal waters included. Treat
-  "minimisation resolved the clashes" and "equilibration succeeded" as two
+  "minimization resolved the clashes" and "equilibration succeeded" as two
   statements.
 - **A healthy unit is judged NaN** → NetCDF (`.nc`/`.ncrst`, `ioutfm=1`) was grepped
   for `nan`/`****` and matched binary bytes → read coordinates with parmed and test
@@ -88,6 +88,8 @@ datafilter D min <dmin> max <dmax> A min <amin> max <amax> name Pass countout co
 run          # counts.dat: Pass[npassed], Pass[nfiltered]; fraction = npassed / (npassed + nfiltered)
 
 # 3. was a restrained window held? the same atoms, the window's own bounds, and the joint distribution
+parm a_top/complex.parm7
+trajin imaged.nc
 distance D <atom1> <atom2>
 angle A <atom1> <atom2> <atom3>
 run
@@ -109,11 +111,8 @@ project defined (`restraint_recipes.md` for the geometry).
   not written to a PDB and PyMOL rejects the atom-count mismatch, so strip `@EPW` too.
   Check the processed output against a known distance (a restraint value from
   `disang.rst`).
-- **A restarted segment starts at 69 Å** → the first line of each segment's
-  `*_dist.dat` is the value before the minimum image convention → drop each
-  segment's first row, or bound only the distance columns (2-atom entries) by a
-  physical maximum; bounding an angle column removes every row. Print how many rows
-  and which indices were dropped and re-measure suspicious frames with cpptraj.
+- **A restarted segment starts at an unphysical jump (e.g., 69 Å) in `*_dist.dat`** → in older or un-imaged runs where the first line of each segment's
+  `*_dist.dat` was recorded before periodic imaging → verify that first frame against the trajectory with cpptraj before excluding it. Where that artifact is confirmed, drop only the affected first row (or bound only the 2-atom distance columns by a physical maximum; bounding an angle column removes every row), print how many rows and which indices were dropped, and re-measure suspicious frames with cpptraj.
 - **Choosing representative structures** → PCA → screen by the reaction distance →
   farthest-point selection in PC space, then write that one frame from the original
   NetCDF to an rst7. An RMSD of your own must image the ligand as a whole against its

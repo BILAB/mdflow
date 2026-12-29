@@ -9,8 +9,6 @@ coordinates as `input.parm7` and `input.rst7` in place of `input.pdb`:
 input:
   parm7: built/system.parm7
   rst7: built/system.rst7     # or one file per replica: [a.rst7, b.rst7, c.rst7]
-mmpbsa:
-  ligand_mask: ":311"         # AMBER mask of the ligand residues; the rest of the solute is the receptor
 ```
 
 The system must be solvated and neutral and use an AMBER force field. Examples
@@ -33,7 +31,8 @@ runs `prepare` and then that stage; the stages between them do not run, and
 |---|---|---|
 | `minimize` (default) | the system as built | all |
 | `equilibrate` | a minimized structure | equilibration onward. The gate measures solute RMSD from these coordinates |
-| `rest_pr`, `pre_pr`, `production` | the restart of an equilibrated run, with or without velocities | that stage onward, without the equilibration gate |
+| `rest_pr`, `pre_pr` | the restart of an equilibrated run, with or without velocities (requires `restraints.distance` and the stage's `enabled: true`) | that stage onward, without the equilibration gate |
+| `production` | the restart of an equilibrated run, with or without velocities | `production` (and `mmpbsa` for aqueous systems), without the equilibration gate |
 | `mmpbsa` | `input.trajectory` (NetCDF) in place of `input.rst7` | MM/PBSA on that trajectory |
 
 <img src="figures/start.svg" alt="One row per value of input.start, with input.parm7 given in every row. prepare always runs: it checks the files and copies them to a_top. With start: minimize (the default) input.rst7 holds the system as built and every stage runs. With start: equilibrate it holds a minimized structure, and minimize is skipped. With start: rest_pr, pre_pr or production it is a restart of an equilibrated system, with or without velocities; the run starts at that stage, the earlier stages are skipped and the equilibration gate is not run. With start: mmpbsa, input.trajectory (NetCDF) takes the place of input.rst7 and only mmpbsa runs. The gate runs only in the first two rows.">
@@ -42,8 +41,8 @@ With `minimize` or `equilibrate`, the solute residues must come first in the
 topology, because the positional-restraint mask is
 `:1-{n_solute_residues} & !@H=`
 ([solute structure in `input.pdb`](configuration.md#solute-structure-in-inputpdb)).
-`n_solute_residues` counts every residue of the topology that is neither water
-nor a monovalent salt ion (`Na+`, `Cl-`, `K+` and others), and `prepare` stops if water or a salt ion
+`n_solute_residues` counts every residue of the topology that is not water,
+a monovalent salt ion (`Na+`, `Cl-`, `K+` and others), or a recognized bilayer lipid; `prepare` stops if water or a salt ion
 precedes a solute residue.
 
 With `rest_pr`, `pre_pr` or `production`, a restart that holds velocities is
@@ -65,8 +64,7 @@ replica: `replicas` is then 1 unless set, and mdflow stops if the same
 trajectory is given for several replicas. MM/PBSA selects frames by number, so
 the times in the trajectory are not used.
 
-A parm7 carries no chain IDs. `mmpbsa.ligand_mask` therefore takes the place of
-`receptor_chains` and `ligand_chains`, and restraint atoms are written without a
-chain prefix (`":311@C1"`), with the residue numbers of the topology. With
+A parm7 carries no chain IDs. For MM/PBSA on an imported complex, set `mmpbsa.ligand_mask` (for example `mmpbsa: { ligand_mask: ":311" }`) in place of `receptor_chains` and `ligand_chains`, and write restraint atoms without a
+chain prefix (`":311@C1"`), using the residue numbers of the topology. With
 `input.rst7`, `prepare` also writes `a_top/complex.pdb`, in which these numbers
 can be looked up.

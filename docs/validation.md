@@ -11,7 +11,7 @@ facts.
 
 **Scope.** Whether the pressure coupling of the membrane stages gives the area per lipid
 published for Lipid21, whether a membrane protein and its bilayer stay intact in the MD,
-whether every way to build a bilayer leads to a system that runs, and whether the
+whether the listed Lipid21 preparation routes lead to systems that run, and whether the
 restrained stages run with pmemd.
 
 **Environment.** Code at 9d50fdd in sections 1 and 2, at d6a31b1 in section 3 and at
@@ -39,7 +39,7 @@ Cα and ligand heavy-atom RMSDs are relative to the packed experimental coordina
 fitting on protein Cα atoms. Values in the table are means ± standard deviations over the
 10 ns production run.
 
-| system | gate (T, Cα drift) | area (Å²) | P–P distance (Å) | lipids (upper / lower) | Cα RMSD (Å) | ligand RMSD (Å) |
+| system | gate (T, Cα drift) | box area in membrane plane (Å²) | P–P leaflet distance (Å) | lipids (upper / lower) | Cα RMSD (Å) | ligand RMSD (Å) |
 | --- | --- | --- | --- | --- | --- | --- |
 | UbiA (4TQ3), POPE:POPG 3:1 | passed (298.4 K, 0.47 Å) | 7,486 ± 34 | 41.7 ± 0.2 | 119 / 113 | 0.79 ± 0.12 | 1.14 ± 0.23 |
 | M2 (3UON), POPC | passed (300.5 K, 0.53 Å) | 7,788 ± 54 | 38.6 ± 0.4 | 109 / 109 | 1.37 ± 0.13 | 0.95 ± 0.20 |
@@ -54,15 +54,15 @@ UbiA, Mg1 stayed coordinated to three GPP oxygens (shortest distance 1.93 ± 0.0
 and Asp72, and Mg2 stayed coordinated to Asp198, Asp202 and four waters (shortest distance
 2.00 ± 0.04 Å) in all 200 frames. In M2, the QNB nitrogen stayed at 3.03 ± 0.53 Å from the
 closer carboxyl oxygen of Asp103 (3.29 Å in the crystal). No lipid double bond (232 in UbiA,
-218 in M2) or stereocentre inverted after minimisation, equilibration or production.
+218 in M2) or stereocenter inverted after minimization, equilibration, or production.
 `mdflow membrane` wrote all 1,204 saved frames of each run to `rep01/membrane.tsv`.
 
 ### 3. Other ways to build a bilayer
 
-Short runs took each system from the minimisation through every segment of the equilibration
+Short runs took each system from the minimization through every segment of the equilibration
 (460 ps) to 40 ps of production. In the restrained system, 20 ps of production followed
 `rest_pr` and `pre_pr`. The Cα drift is the RMSD between the structures at the end of the
-minimisation and of the equilibration.
+minimization and of the equilibration.
 
 | system | what it tests | gate | temperature (K) | Cα drift (Å) |
 | --- | --- | --- | --- | --- |
@@ -72,14 +72,14 @@ minimisation and of the equilibration.
 | UbiA in POPE:POPG 3:1 | a distance and an angle restraint | passed | 300.6 | 0.47 |
 | M2 receptor in POPC | `orientation: memembed` | passed | 301.3 | 0.51 |
 
-All five ended normally. At the end of the minimisation and of the production, every double bond and
-every stereocentre of the lipids was as in the packed bilayer. `memembed` placed UbiA within 1.9° and
+All five ended normally. At the end of the minimization and of the production, every double bond and
+every stereocenter of the lipids was as in the packed bilayer. `memembed` placed UbiA within 1.9° and
 1.9 Å of its OPM entry. It turned the receptor upside down, because it puts the N-terminus on the lower
 side.
 
-In repeats of the first minimisation of the receptor, `pmemd.MPI` crashed in 18 of 136 runs that changed
+In repeats of the first minimization of the receptor, `pmemd.MPI` crashed in 18 of 136 runs that changed
 to conjugate gradients after 100 steps, and in none of 24 runs with steepest descent only. Since d6a31b1
-mdflow uses steepest descent only in this stage. With that code, 48 repeats of both minimisations, over
+mdflow uses steepest descent only in this stage. With that code, 48 repeats of both minimizations, over
 three of the systems, ended normally.
 
 ### 4. Restrained stages with pmemd
@@ -108,7 +108,7 @@ OpenMM.
 
 **Scope.** Whether `prepare` builds the same system without GROMACS, and whether a
 complex with a distance and an angle restraint runs through every stage, from the
-minimisation to MM/PBSA.
+minimization to MM/PBSA.
 
 **Environment.** Code at 640b84d. conda-forge Python 3.12, AmberTools 26.0, ParmEd
 4.3.1, OpenMM 8.6.1 on the CUDA platform in mixed precision.
@@ -118,14 +118,14 @@ minimisation to MM/PBSA.
 1UBQ and trypsin with benzamidine (PDB 3PTB), OPC, 10 Å buffer, `ion_concentration: 0.15`.
 A `gmx` that always fails was put first on the PATH, and it was not called.
 
-| system | salt pairs, GROMACS | salt pairs, now | mol per litre of water, GROMACS | mol per litre of water, now |
+| system | salt pairs, GROMACS | salt pairs, now | mol per liter of water, GROMACS | mol per liter of water, now |
 | --- | --- | --- | --- | --- |
 | 1UBQ | 17 | 14 | 0.184 | 0.152 |
 | trypsin + benzamidine | 26 | 20 | 0.194 | 0.149 |
 
 The charges and atom types of the solute are the same. Its coordinates differ by up
 to 0.005 Å, because the GROMACS path rounded them, and the box by up to 0.0005 Å. Every
-ion is at least 6 Å from the solute. The system with benzamidine was minimised,
+ion is at least 6 Å from the solute. The system with benzamidine was minimized,
 equilibrated for 1 ns and run for 100 ps on an RTX 5070 Ti; the gate passed (299.8 K,
 Cα drift 0.67 Å).
 
@@ -133,8 +133,8 @@ Cα drift 0.67 Å).
 
 The SET-domain methyltransferase BurB with L-methionine and S-adenosylmethionine
 (predicted complex, 54,750 atoms), GAFF2 with ABCG2 charges, on an RTX 3090. The
-restraints hold the methyl group in line for the transfer: S···CH₃ 2.8–3.6 Å and
-S···C–S 150–180°, k = 20. `rest_pr` was cut to 100 ps, each rung of `pre_pr` to 20 ps
+restraints hold the methyl group in line for the transfer: S···CH₃ 2.8–3.6 Å (k = 20 kcal/mol/Å²) and
+S···C–S 150–180° (k = 20 kcal/mol/rad²). `rest_pr` was cut to 100 ps, each rung of `pre_pr` to 20 ps
 and the production to 200 ps.
 
 | stage | S···CH₃ (Å) | S···C–S (°) | scale of the restraints |
@@ -170,7 +170,7 @@ open, and whether the differences found depend on the time step.
   same GPU. pmemd.cuda_SPFP of Amber 24. conda-forge Python 3.12.16, OpenMM
   8.4.0 (`cuda-version` 12.6), AmberTools 26.0, GROMACS 2026.3 and ParmEd 4.3.1.
 
-In both, OpenMM ran on the CUDA platform in mixed precision and minimisation
+In both, OpenMM ran on the CUDA platform in mixed precision and minimization
 with pmemd used pmemd.MPI on 8 processes. The single points of section 2 ran on
 a CPU with sander of AmberTools 26.0 and OpenMM 8.4.0 (CPU platform). The 1 fs
 runs of section 3 ran in environment A.
@@ -282,7 +282,7 @@ differ by more than 2σ at 1 fs. Density and Cα RMSD agree in both sets. The
 salt-bridge distance agrees in the first set and differs in the second; its
 replica means range from 3.6 to 8.0 Å over the twelve replicas, so 1.5 ns per
 replica is short for it, and section 1 compares the structural observables over
-10 ns.
+the last 9 ns of each 10 ns production run.
 
 The next table compares each engine with itself at the two time steps. The 2 fs
 values are the 9 ns averages of section 1 in environment A, and the 1 fs values
@@ -326,7 +326,7 @@ The checks of the 2026-11-28 RTX 3090 section:
 
 - Energy/force check: identical figures (cuPotential ΔE −0.103 kcal/mol, force
   relative RMS 1.2e-3; CUDA mixed 2.2e-5).
-- Minimisation diagnosis: the same mismatch on the unminimised structure (−1,882
+- Minimization diagnosis: the same mismatch on the unminimized structure (−1,882
   vs −527 kJ/mol predicted).
 - Bare 10 ps NVT: 648 ns/day (OpenMM nonbonded) vs 1,258 ns/day (cuPotential), 1.94×.
 - Full 1UBQ chain with cuPotential: exit 0 in 99 s; gate temperature 304.01 K,
@@ -385,7 +385,7 @@ to the end; the crash did not recur.
 
 ## 2026-11-30 — EPtot difference of cuPotential: six replicas and diagnostics (1UBQ)
 
-**Scope.** Follow-up to the long-run entry below: whether the lower EPtot with
+**Scope.** Follow-up to [the 2026-11-30 1UBQ long-run entry](#2026-11-30--long-runs-openmm-nonbonded-vs-cupotential-1ubq-3--10-ns-each): whether the lower EPtot with
 cuPotential is real, and where it comes from.
 
 **Environment.** Code at 3f2c186 and the conda env of the 2026-11-28 entry. NVIDIA
@@ -423,8 +423,8 @@ distance agree.
 - cuPotential's force error is almost all in water–water pairs (RMS 0.044
   kcal/mol/Å; 0.007 for pairs involving the protein). It has no scaling bias
   (slope of ΔF on F: 0 ± 2 × 10⁻⁵) and does not pull waters towards their
-  neighbours (net projection 0.0001 ± 0.0002 kcal/mol/Å). Moving single waters
-  2.0–5.0 Å from a neighbour, the force differences stay within noise.
+  neighbors (net projection 0.0001 ± 0.0002 kcal/mol/Å). When individual waters were moved
+  2.0–5.0 Å from a neighbor, the force differences stayed within noise.
 - Splitting the trajectory difference into protein–protein, protein–solvent and
   solvent–solvent energies leaves errors of 14–31 kcal/mol, too large to locate it.
 
@@ -483,7 +483,7 @@ The checks of the 2026-11-28 RTX 3090 section:
 
 - Energy/force check: identical figures (cuPotential ΔE −0.103 kcal/mol, force
   relative RMS 1.2e-3; CUDA mixed 2.2e-5).
-- Minimisation diagnosis: the same mismatch on the unminimised structure (−1,882
+- Minimization diagnosis: the same mismatch on the unminimized structure (−1,882
   vs −527 kJ/mol predicted).
 - Bare 10 ps NVT: 552 ns/day (OpenMM nonbonded) vs 1,343 ns/day (cuPotential), 2.43×.
 - Full 1UBQ chain with cuPotential: exit 0 in 128 s; gate temperature 301.91 K,
@@ -575,7 +575,7 @@ driver 595.84. conda env cloned
 from the mdflow env plus conda-forge OpenMM 8.4.0 with `cuda-version` 12.6,
 AmberTools 26.0, Python 3.12.16; `pip install nv-openmm-plugin` gave 0.3.5 (it
 pulls CUDA 13.4 runtime wheels). Branch `feature/openmm-engine` at c161cd8 (the
-plain OpenMM chain, the bare NVT loop and the failed minimisation of section 4)
+plain OpenMM chain, the bare NVT loop and the failed minimization of section 4)
 and 3f2c186 (the cuPotential chain).
 
 ### 1. Platform and tests
@@ -601,7 +601,7 @@ about 1e-3 in force, within the error expected at tolerance 5e-4.
 
 ### 3. 1UBQ chain on CUDA
 
-Same system and restraint as the CPU entry, longer stages: minimisation 500 + 500,
+Same system and restraint as the CPU entry (with the automatic gate disabled for the short run), longer stages: minimization 500 + 500,
 NVT 20 ps + NPT 2 × 20 ps, rest_pr 20 ps (2 segments), pre_pr 2 × 10 ps,
 production 100 ps in 2 segments, `ntwx` 1000.
 
@@ -613,24 +613,24 @@ production 100 ps in 2 segments, `ntwx` 1000.
 | production md2 ⟨T⟩ / ⟨EPtot⟩ / density | 299.8 K / −71,940 / 1.023 | 300.5 K / −71,944 / 1.027 |
 | production speed (ns/day, as printed) | 367–371 | 411–453 |
 
-Both: every stage finished, a second `mdflow run` reused all stages, the gate
-passed temperature, drift, charge and restraints (frames FAIL as expected for two
-20 ps NPT stages), and `mdflow analyze` completed on the 50-frame production
+Both: every stage finished (`md.gate.enabled: false` during the run), a second `mdflow run` reused all stages, a separate `mdflow gate` check
+passed temperature, drift, charge, and restraints (frames FAIL as expected for two
+20 ps NPT segments), and `mdflow analyze` completed on the 50-frame production
 trajectory.
 
 In a bare 10 ps NVT loop without mdflow's reporting, cuPotential ran at
 621 ns/day against 426 ns/day for OpenMM's nonbonded force (1.46×); the chain's
 figures include trajectory writing and energy reports.
 
-### 4. Problem found and fixed: cuPotential minimisation
+### 4. Problem found and fixed: cuPotential minimization
 
-With cuPotential also used for minimisation (code at c161cd8), `min1` stopped after 2
+With cuPotential also used for minimization (code at c161cd8), `min1` stopped after 2
 L-BFGS iterations with GMAX 4,514 kcal/mol/Å, and the following NVT segment
-died with `CUDA_ERROR_LAUNCH_FAILED`. On the unminimised starting structure
+died with `CUDA_ERROR_LAUNCH_FAILED`. On the unminimized starting structure
 (E ≈ 3.8e6 kJ/mol) cuPotential's energy change along the force direction was
 −1,882 kJ/mol against −527 predicted from its forces (OpenMM's force: −7,204 vs
-−7,172), so the line search fails. Dynamics from an OpenMM-minimised structure were
-stable. Since 3f2c186 the engine minimises (`imin=1`) with OpenMM's nonbonded
+−7,172), so the line search fails. Dynamics from an OpenMM-minimized structure were
+stable. Since 3f2c186 the engine minimizes (`imin=1`) with OpenMM's nonbonded
 force and uses cuPotential for MD only; the `.out` header says so.
 
 ### 5. RTX 3090 (GeForce)
@@ -640,8 +640,8 @@ The same checks on an NVIDIA GeForce RTX 3090 (SM 8.6, driver 595.84), code at
 
 - Energy/force check: identical figures to the A4000 (cuPotential ΔE −0.103
   kcal/mol, force relative RMS 1.2e-3; CUDA mixed 2.2e-5).
-- Minimisation diagnosis: the same energy/force mismatch on the unminimised
-  structure (−1,882 vs −527 kJ/mol predicted), so minimising with OpenMM's
+- Minimization diagnosis: the same energy/force mismatch on the unminimized
+  structure (−1,882 vs −527 kJ/mol predicted), so minimizing with OpenMM's
   nonbonded force is needed here too.
 - Bare 10 ps NVT: 583 ns/day (OpenMM nonbonded) vs 885 ns/day (cuPotential), 1.52×.
 - Full chain with cuPotential: exit 0 in 92 s; gate temperature 303.6 K, drift,
@@ -694,7 +694,7 @@ restraints and 0.05 % for the force-field energy.
 
 `examples/1ubq_protein/complex.cif`, 1 replica, OPC, 22,479 atoms; restraint
 `11@NZ`–`34@CD` (r2 2.5, r3 4.5, r4 8.0 Å, k 2); deliberately short stages:
-minimisation 50 + 50 cycles, NVT 400 steps + NPT 2 × 200, rest_pr 400 steps in 2
+minimization 50 + 50 cycles, NVT 400 steps + NPT 2 × 200, rest_pr 400 steps in 2
 segments, pre_pr 2 rungs × 200 (scale 1.0, 0.1), production 1000 steps in 2
 segments; `ntwx` 100, seed 1234, gate disabled for the run.
 
@@ -721,8 +721,8 @@ Checked from the outputs:
   count FAIL as expected for 0.8 ps stages; drift, charge, restraints PASS).
 - `run_record.jsonl` records the OpenMM argv (platform, precision, nonbonded, PME
   tolerance) for each segment.
-- `mdflow analyze` completed RMSD, RMSF, PCA and a distance observable on the
-  OpenMM production trajectory.
+- `mdflow analyze` completed RMSD, RMSF, PCA, and a distance observable on the
+  OpenMM production trajectory. Because the analysis YAML schema requires a `substrate_rmsd` mask even for a protein-only system, a placeholder `:70-76&!@H=` was used.
 
 ### 3. The same chain with sander (reference)
 
@@ -737,9 +737,9 @@ printed by each engine:
 | rest_pr md2 ⟨T⟩ (K) | 293.4 | 295.0 |
 | production md2 ⟨T⟩ (K) / ⟨EPtot⟩ (kcal/mol) | 302.2 / −71461 | 301.1 / −71181 |
 
-The runs are a few picoseconds long and start from different minimised
+The runs are a few picoseconds long and start from different minimized
 structures, so they show that both engines carry the chain through, not that
-their ensembles agree. The minimisation energies differ because 50 L-BFGS
+their ensembles agree. The minimization energies differ because 50 L-BFGS
 iterations (OpenMM) and 25 steepest-descent + 25 conjugate-gradient cycles
 (sander) make different progress; this was not investigated further.
 
@@ -751,5 +751,3 @@ iterations (OpenMM) and 25 steepest-descent + 25 conjugate-gradient cycles
   checks and the missing-plugin error are tested. NVIDIA requires driver R615+
   for GeForce cards such as the RTX 3090.
 - MM/PBSA on an OpenMM trajectory (the 1UBQ example has no ligand).
-- The analysis YAML requires a `substrate_rmsd` mask even for a protein-only
-  system (a placeholder `:70-76&!@H=` was used).

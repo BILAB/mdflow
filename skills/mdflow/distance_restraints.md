@@ -32,14 +32,14 @@ the input, or the restraint is rejected. For mmCIF input, look the index up in
 `a_top/residue_map.json`.
 
 When `restraints.distance` is non-empty, the restraints act in minimize,
-equilibrate, rest_pr and pre_pr (and in production if
-`md.production.restraints: true`): the inputs flip `nmropt=0 → nmropt=1` and name
-the restraint file. The MD stages also write a trace per segment,
+equilibrate, rest_pr, and pre_pr (and in production if
+`md.production.restraints: true`): the inputs set `nmropt=1` and add `DISANG` naming
+the restraint file (NVT heating already sets `nmropt=1` for its `TEMP0` ramp even without reaction restraints). The MD stages also write a trace per segment,
 `DUMPAVE=<segment>_dist.dat`, with a `&wt type='DUMPFREQ'` line — **AMBER writes
 the `DUMPAVE` file only when that weight change is present**, so without it the
 run completes normally and no trace of the restrained coordinate exists. The
 interval is `md.<stage>.dumpfreq`, defaulting to the stage's `ntwx` so the trace
-lines up with the trajectory frames. Minimisation writes no trace.
+lines up with the trajectory frames. Minimization writes no trace.
 
 ## angles: give three atoms, not a 1-3 distance
 
@@ -66,15 +66,14 @@ restraints:
       comment: "Burgi-Dunitz window"
 ```
 
-Force-constant scale, as excursion past the flat-bottom boundary:
+Restraint energy (kcal/mol) beyond the flat-bottom boundary:
 
 | k (kcal/mol/rad²) | 5° | 10° | 15° |
 |---:|---:|---:|---:|
 | 50 | 0.38 | 1.52 | 3.43 |
 | 100 | 0.76 | 3.05 | 6.85 |
 
-kT at 300 K is 0.60 kcal/mol, so anything near `k = 10` on an angle is thermal
-noise.
+At 300 K, `kT` is 0.60 kcal/mol; with `k = 10` kcal/mol/rad², a 10° excursion costs only 0.30 kcal/mol (below `kT`), so small angle force constants provide little resistance against thermal fluctuations.
 
 **Never substitute a 1-3 distance for an angle whose legs are being sampled.**
 The law of cosines,
@@ -113,7 +112,7 @@ See `restraint_recipes.md`.
 A water's residue index cannot be known before the topology exists: `prepare`
 orders the system solute, ions, then water, so a water numbered 454 in the input
 can be 606 in the topology. Write the restraint after `prepare` and resolve the
-index from `a_top/complex.parm7` (for example the water that minimises the summed
+index from `a_top/complex.parm7` (for example the water that minimizes the summed
 distance to the other atoms named in the same restraint group).
 
 ## emitted file
@@ -155,9 +154,7 @@ pair that starts far apart.
 - AMBER's `iat=` is 1-based and refers to the parm7 atom numbering, NOT
   the original PDB serial number. The package resolves selectors against
   the saved parm7 via `parmed`.
-- `&rst` blocks are case-sensitive in tleap residue names; if `parmed`
-  reports your atom name as `HE1` but you wrote `@he1`, the selector won't
-  match. Use the exact case from the parm7.
+- Atom names in YAML selectors are case-sensitive. Match the exact spelling in the topology, for example `@HE1` (if `parmed` reports `HE1` and you write `@he1`, the selector will not match).
 - Removing the restraints from `system.yaml` changes the rendered `.in` files
   (`nmropt`) and `disang.rst`, so a stage that already finished refuses to be
   reused; redo it with `mdflow run -c system.yaml --from STAGE --to STAGE --force`. Stages that have not started simply follow

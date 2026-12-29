@@ -99,15 +99,15 @@ forcefield:
 ## check the protein before `prepare`
 
 mdflow copies `input.pdb` as it is. It does not protonate, choose alternate locations, rebuild
-missing residues or bond residues; AMBER settles the following without telling you (page
+missing residues, or create general inter-residue bonds (declared disulfides are the only inter-residue bonds `prepare` creates); AMBER settles the following without telling you (page
 numbers are PDF pages of the Amber24 manual).
 
 | item | if you do nothing | what to do | check |
 | --- | --- | --- | --- |
-| histidine | a plain `HIS` becomes `HIE` (p.226) | rename every atom of each His that matters to `HID`, `HIE` or `HIP` (PROPKA, H++, your own judgement) | the residue names in `a_top/complex.pdb` |
+| histidine | a plain `HIS` becomes `HIE` (p.226) | set the residue name on every atom record of each His that matters to `HID`, `HIE`, or `HIP` (PROPKA, H++, your own judgment) | the residue names in `a_top/complex.pdb` |
 | alternate locations | location `A` is kept (p.226) | hand in the conformer you want | no altloc letters left in `input.pdb` |
 | chain breaks and ends | a missing `TER` fuses the pieces; a `TER` without caps leaves charged termini (pp.226–229) | `TER` at every break, `ACE`/`NME` where the ends should not be charged; missing residues are not rebuilt | terminal residues in `complex.pdb`; the net charge in `prepare_summary.json` |
-| disulfide | the pairs declared in the input (PDB `SSBOND`, mmCIF `disulf`) become `CYX` and are bonded; an undeclared pair stays two free Cys | keep the `SSBOND` / `disulf` records; add one for a disulfide the deposit lacks | `prepare` stops unless the S–S bond count equals the declared pairs, each ≤ 2.5 Å; `prepare_summary.json` lists `disulfides` (count them as below) |
+| disulfide | the pairs declared in the input (PDB `SSBOND`, mmCIF `disulf`) become `CYX` and are bonded; an undeclared SG pair closer than 2.5 Å stops `prepare` (distant undeclared Cys stay free) | keep the `SSBOND` / `disulf` records; add one for a disulfide the deposit lacks | `prepare` stops unless the S–S bond count equals the declared pairs, each ≤ 2.5 Å; `prepare_summary.json` lists `disulfides` (count them as below) |
 | crystal waters | tleap moves them behind the solute; they are not position-restrained | keep those the chemistry needs; restrain one by index after `prepare` (`distance_restraints.md`) | its residue index in `complex.parm7` |
 | ions | Mg, Zn count as solute, `NA`/`CL`/`K` as solvent; a salt ion listed before a ligand stops `equilibrate` | list salt ions after the ligand, or drop them | — |
 
@@ -164,8 +164,8 @@ The checks stop on:
 | `rest_pr`, `pre_pr`, `production` | the restart of an equilibrated run, with or without velocities | that stage onward. The gate is skipped, and `mdflow gate` stops because there is no equilibration to check |
 | `mmpbsa` | `input.trajectory` (NetCDF; one file, or one per replica) in place of `input.rst7` | MM/PBSA on that trajectory |
 
-`rest_pr` and `pre_pr` run only with restraints, so `start: rest_pr` or
-`pre_pr` without `restraints.distance` is an error. A list in `input.rst7` or
+`rest_pr` and `pre_pr` run only when `restraints.distance` is non-empty and the stage's `enabled` flag is `true`, so `start: rest_pr` or
+`pre_pr` without restraints (or with that stage disabled) is an error. A list in `input.rst7` or
 `input.trajectory` has one file per replica, in the order of the replicas, and
 loading the config stops unless its length equals `replicas`. A parm7 carries
 no chain IDs, so write restraint atoms without a chain prefix (`":311@C1"`) and
@@ -184,7 +184,7 @@ restart time. With new velocities, the time starts at 0 ps.
 
 `prepare_summary.json` holds `image_distance_when_turned_A`: the narrowest width of the box at 1 g/cm³ less the
 largest diameter of the solute. During a long run the solute turns, and two periodic images of it can come this close.
-If the value is well below `cut` (10 Å), as for elongated proteins, raise `solvent.buffer_A`.
+If the value is well below `cut` (10 Å), as for elongated proteins, raise `solvent.buffer_A` when building from `input.pdb`, or enlarge the box in your upstream builder when using `input.parm7`.
 
 ## known footguns
 

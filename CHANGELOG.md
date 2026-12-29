@@ -12,17 +12,16 @@ The changes below are relative to mdflow 0.2.0.
 
 ### Added
 
-- Membrane proteins. With `membrane: {lipids: {POPE: 3, POPG: 1}}`, `prepare` packs a planar bilayer and water around the
+- Membrane proteins ([docs/membrane.md](docs/membrane.md)). With `membrane: {lipids: {POPE: 3, POPG: 1}}`, `prepare` packs a planar bilayer and water around the
   solute with `packmol-memgen` of AmberTools. The stages then use the settings with which Lipid21 was validated: ff14SB,
   TIP3P, and Berendsen pressure coupling with x and y together and z on its own (zero surface tension). The composition
-  has no default. When building from `input.pdb`, `prepare` stops if a lipid passes through a ring; the minimization
-  stops if a double bond or a stereocentre of a lipid has changed.
-- `mdflow membrane` writes the area, thickness and core water of the bilayer in every saved frame.
+  has no default. Membrane systems run with `pmemd` or `sander` (`md.engine: openmm` is refused) and skip `mmpbsa`. When building from `input.pdb`, `prepare` stops if a lipid passes through a ring; the minimization
+  stops if a double bond or a stereocenter of a lipid has changed.
+- `mdflow membrane` writes the stage, time, box area, P–P thickness, upper/lower leaflet phospholipid counts, and core water of the bilayer in every saved frame.
 
 ### Changed
 
-- `prepare` stops if `input.parm7` holds a lipid bilayer and the section `membrane` is missing. Such a system ran with the
-  pressure coupling of a system in water.
+- `prepare` stops if `input.parm7` holds a lipid bilayer and the section `membrane` is missing. Previously, mdflow used aqueous pressure coupling for these imported bilayers.
 
 ### Documentation
 
@@ -40,7 +39,7 @@ The changes below are relative to mdflow 0.1.0. The withdrawn md-flow 0.2.0 was 
 
 ### Changed
 
-- **mdflow writes out what it decides, and stops where it had to guess.**
+- **Stricter restraint, ligand-selection, and disulfide checks.**
   - A distance restraint without `r4` gets `r3` + 3 Å if `r3` is above 5 Å. It got 8 Å, which removed the outer wall at
     `r3: 8` and pushed the atoms apart above that.
   - An angle restraint needs `r2`, `r3` and `k`. The former default, 85–135°, suited no in-line attack.
@@ -73,10 +72,10 @@ The changes below are relative to mdflow 0.1.0. The withdrawn md-flow 0.2.0 was 
 ### Fixed: runs that stopped or passed wrongly
 
 - MM/PBSA counts as finished only with a binding energy in its result, not with a heading alone.
-- The same trajectory under two names is found by its coordinates, also with another title or time origin.
+- mdflow detects duplicate trajectories by their coordinates, even when their filenames, titles, or time origins differ.
 - OpenMM accepts rhombic dodecahedra and octahedra with exact angles.
 - The analysis reads MM/PBSA results of GBNSR6 (`igb: 66`).
-- The job script checks for cpptraj before MM/PBSA, and the MPI check for a failed start.
+- The job script checks for cpptraj before MM/PBSA. The MPI preflight detects launch failures.
 
 ## [0.1.0] — 2026-12-24
 
@@ -113,7 +112,7 @@ below are relative to md-flow 0.3.0.
 - Visits, autocorrelation and bootstrap blocks of the reactive-geometry analysis no
   longer run across the gap between two time windows, and averages of temperature and
   energy use only the records inside the windows.
-- **MM/PBSA kept Br⁻ and other salt than Na⁺, K⁺ and Cl⁻ in the receptor.** Results
+- **MM/PBSA kept Br⁻ and other salt ions in the receptor while stripping Na⁺, K⁺, and Cl⁻.** Results
   made that way are refused on a resume.
 - MM/PBSA averages over replicas combine only results with the same solvent model,
   terms, selections and decomposition.
@@ -269,9 +268,8 @@ below are relative to md-flow 0.3.0.
   MASK` adds the N waters closest to a site in each frame, so that every
   snapshot has the same number of atoms in the same order.
 - `docs/validation.md`: pmemd against the OpenMM engine over three 10 ns
-  replicas each, on two GPU models. Density, Cα RMSD and a salt-bridge distance
-  agree; the printed temperature (0.45–0.46 K) and potential energy (0.29 %)
-  differ at 2 fs. Single points on the same frames agree to 0.004 %, and runs at
+  replicas each, on two GPU models. Density, Cα RMSD, and a salt-bridge distance
+  agree; at 2 fs, the engines differ by 0.45–0.46 K in reported temperature and 0.29% in potential energy. Single points on the same frames agree to 0.004%, and runs at
   a 1 fs time step shrink both differences (to 0.18 K and 51 kcal/mol): they
   come from the two Langevin integrators.
 - **Two skill sections.** A check list for the protein before `prepare` (histidine, alternate
@@ -558,11 +556,11 @@ End-to-end (`a_top → e_mmpbsa`) verified on Linux with AmberTools 25 + pmemd 2
 both CPU and GPU (Ampere CC 8.6 + Ada Lovelace CC 8.9), on a 2-chain AlphaFold3
 protein and on the bundled `examples/trypsin_benzamidine/` (PDB 3PTB) recipe.
 
-21 cluster-less unit tests cover: PDB / CIF parsing, TER reinsertion, MMPBSA
+21 unit tests run without a cluster and cover: PDB / CIF parsing, TER reinsertion, MMPBSA
 mask derivation, restraint emitter, site profile precedence, pipeline guards
 (0-byte rst7 filter, `--from production` without c_eq, `--from minimize`
 without prepare), `_normalize_ions_and_water` idempotency, `_evict_amber_parmed`
-no-op when `$AMBERHOME` unset, CLI `init` + `--with-cofactor` integration.
+doing nothing when `$AMBERHOME` is unset, CLI `init` + `--with-cofactor` integration.
 
 ### Known limitations
 

@@ -73,7 +73,7 @@ not literature-derived optimal durations. Source: `DEFAULT_SOLVENT`,
 | Solvent padding and salt | `buffer_A: 10.0` Å; `ion_concentration: 0.15` M; Na⁺/Cl⁻. Geometry and solution-condition choices; use the study's conditions when different. |
 | Replicas | 3, each with independent minimization/equilibration from one topology. Three runs allow comparison between runs; they do not prove adequate sampling. |
 | Minimization | Two stages, `maxcyc: 500`, `ncyc: 100` each; initial solvent-only `ibelly: 1`, `bellymask: ':WAT,Na+,Cl-'` (extended by the other water and salt names of the topology), followed by the full system. With a membrane the first stage uses steepest descent only by default (`ncyc` = `maxcyc`). A clash-relief budget, not a minimum-energy convergence claim. |
-| Integration and controls | `dt: 0.002` ps (2 fs), `cut: 10.0` Å, `gamma_ln: 2.0` ps⁻¹, `barostat: 2` (Monte Carlo). The MD templates use SHAKE for bonds involving hydrogen (`ntc=2`, `ntf=2`), Langevin temperature control (`ntt=3`), and isotropic NPT (`ntp=1`) after NVT heating. |
+| Integration and controls | `dt: 0.002` ps (2 fs), `cut: 10.0` Å, `gamma_ln: 2.0` ps⁻¹, `barostat: 2` (Monte Carlo) for aqueous systems. The aqueous MD templates use SHAKE for bonds involving hydrogen (`ntc=2`, `ntf=2`), Langevin temperature control (`ntt=3`), and isotropic NPT (`ntp=1`) after NVT heating. Membrane systems switch to `gamma_ln: 1.0` ps⁻¹, `barostat: 1` (Berendsen, 1 ps), and semi-isotropic NPT (`ntp=3`, zero surface tension); see [membrane.md](membrane.md). |
 | Heating | `temp_init: 100.0` K → `temp_final: 300.0` K; `nvt_steps: 100000` = 200 ps. |
 | NPT equilibration | `npt_steps: [5000, 95000, 50000, 50000, 50000, 50000, 50000, 50000]` = 10 + 190 ps + 6 × 100 ps; including heating, 1 ns total. This is short even for a complex: with enough compute time use 10 ns, or about 50 ns for a large complex or a membrane protein ([run_md.md](run_md.md#equilibrate-c_eq)). |
 | Positional restraints | Heating/NPT weights `[10, 10, 10, 5, 2, 1, 0.5, 0.2, 0.1]` kcal mol⁻¹ Å⁻²; mask `:1-{n_solute_residues} & !@H=`. The weights form a release protocol, not NAC criteria. |
@@ -106,9 +106,9 @@ problems; they are engineering diagnostics, not convergence or accuracy tests.
 | Criterion | Exact default check |
 |---|---|
 | Temperature | `abs(T_end − temp_final) < 15.0` K; last instantaneous temperature of the final equilibration stage, not a mean. |
-| CA drift | Fitted solute Cα (`CA`) RMSD **< 2.0 Å**, final equilibration restart versus `b_min/min2.rst7`. |
+| Solute RMSD | Fitted solute RMSD **< 2.0 Å**, final equilibration restart versus `b_min/min2.rst7` (or the supplied coordinates when `input.start: equilibrate`). Fits solute Cα (`CA`), falling back to solute backbone heavy atoms and then all solute heavy atoms when fewer than 3 atoms match; overridable via `md.gate.rmsd_mask`. |
 | Charge | `abs(sum(atom charges)) < 0.001` elementary charges for the solvated topology. This checks net neutrality, not the correctness of each partial charge. |
-| Saved frames | **≥ 50** frames across NPT equilibration stages; a storage/inspection minimum, not 50 independent samples. |
+| Saved frames | **≥ 50** frames across NPT equilibration segments when `keep_trajectories: true` (marked `SKIP` when `keep_trajectories: false`, while the other criteria still run); a storage/inspection minimum, not 50 independent samples. |
 
 The gate also checks the positional-restraint mask and emitted/traced restraint
 counts. Trace existence does not show that a restraint window was occupied.
@@ -129,9 +129,9 @@ Source: `DEFAULT_MMPBSA`, `src/mdflow/mmpbsa.py`, and
 
 | Setting | Runtime default |
 |---|---|
-| Method | **`gb`**, not `pb`; `igb: 8` (GB-Neck2), `radii: mbondi3`. Amber25 §4.1, p. 67, recommends this radii/model pair. |
+| Method | **`gb`**, not `pb`; `igb: 8` (GB-Neck2), `radii: mbondi3`. When `radii` is omitted, mdflow picks the recommended radii for `igb` (1, 2, 5, 7, 8; `igb: 66` has no automatic default). Amber25 §4.1, p. 67, recommends `igb: 8` / `mbondi3`. |
 | Frames | `startframe: 1`, `endframe: null` = actual last production frame, `interval: 1`. All saved production frames; no decorrelation is implied. |
-| Salt and stripping | `saltcon: 0.15` M; `strip_mask: ':WAT,Na+,Cl-'` (extended likewise). Confirm the receptor/substrate/cofactor partition and any retained ions. |
+| Salt and stripping | `saltcon: 0.15` M (when omitted, follows `solvent.ion_concentration`); `strip_mask: ':WAT,Na+,Cl-'` (extended likewise). Confirm the receptor/substrate/cofactor partition and any retained ions. |
 | Decomposition/output | `decomp: [2, 4]` (per-residue and pairwise); `verbose: 1`, `keep_files: 0`; template `dec_verbose=0`. |
 | PB when explicitly selected | `indi: 1.0`, `exdi: 80.0` (relative dielectric constants); `radiopt: 0`, `inp: 2`, `scale: 2.0` grid points/Å, `fillratio: 4.0`, `linit: 1000` iterations, `radii: mbondi`; `istrng` receives `saltcon` in M. |
 | Entropy | The runtime template requests no entropy calculation. Analysis parses `DELTA TOTAL`, requires an explicit entropy declaration, and rejects `entropy: included`; report separate entropy estimates separately. |

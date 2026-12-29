@@ -1,9 +1,9 @@
-# Charges: gas-phase HF Merz-Kollman ESP, then two-stage RESP
+# Charges: gas-phase Hartree–Fock (HF) Merz-Kollman ESP, then two-stage RESP
 
 ## PySCF HF/ESP backend
 
-Use PySCF for the gas-phase HF calculation and ESP evaluation, then AmberTools
-`resp` for the fit. PySCF supplies the wavefunction and potential; the fitting
+Use PySCF for the gas-phase Hartree–Fock (HF) calculation and electrostatic potential (ESP) evaluation, then AmberTools
+`resp` for the two-stage restrained electrostatic potential (RESP) fit. PySCF supplies the wavefunction and potential; the fitting
 surface, Amber-format export and RESP constraints remain explicit parts of the
 protocol. `mdflow` consumes the resulting parameter files through
 `forcefield.custom_prep` and `custom_frcmod`.
@@ -117,7 +117,7 @@ unchanged and requires its own state-matched validation.
 
 ## Gaussian alternative
 
-Gaussian route for each conformer's optimised geometry:
+Gaussian route for each conformer's optimized geometry:
 
 ```
 #p hf/6-31g(d) scf=(tight,xqc,maxcycle=512) pop=mk iop(6/33=2,6/41=4,6/42=17) nosymm
@@ -145,33 +145,38 @@ Single-conformer charges bake that conformer's polarization in. For a polyphosph
 the phosphate torsions change the terminal-oxygen environment enough to matter, so
 fit several conformers at once.
 
-Generate them by rotating the phosphate torsions at 60° steps, optimise **every
+Generate them by rotating the phosphate torsions at 60° steps, optimize **every
 one at the same level as the reference minimum**, drop the ones that fall back onto
 a duplicate, and keep a spread — five were used here (four rotamers plus the global
 minimum).
 
 The following example deliberately uses GAFF2 atom types throughout; it does not
-preserve custom typing. Run the two-stage fit over all conformers at once.
-`respgen -n <N>` writes
-`nmol = N`; stage 1 `ihfree=1, qwt=0.0005`, stage 2 `iqopt=2, qwt=0.0010`:
+preserve custom typing. Run the two-stage fit over all conformers at once
+(`respgen -n <N>` writes `nmol = N`; stage 1 `ihfree=1, qwt=0.0005`, stage 2 `iqopt=2, qwt=0.0010`). Set `charge` to the declared integer net charge first:
 
 ```bash
-for c in c000 c007 c014 c021 opt; do espgen -i esp_$c.log -o one_$c.esp; done
-cat one_*.esp > all.esp
-antechamber -i LIG_resp.mol2 -fi mol2 -o mol.ac -fo ac -at gaff2 -nc <Q> -dr no
+charge=0   # replace with the declared integer net charge
+for c in c000 c007 c014 c021 opt; do espgen -i "esp_${c}.log" -o "one_${c}.esp"; done
+cat one_c000.esp one_c007.esp one_c014.esp one_c021.esp one_opt.esp > all.esp
+antechamber -i LIG_resp.mol2 -fi mol2 -o mol.ac -fo ac -at gaff2 -nc "$charge" -dr no
 respgen -i mol.ac -o resp1.in -f resp1 -n 5
 respgen -i mol.ac -o resp2.in -f resp2 -n 5
 resp -O -i resp1.in -o resp1.out -p punch -e all.esp -t qout1
 resp -O -i resp2.in -o resp2.out -p punch -q qout1 -e all.esp -t qout2
+```
+
+Before importing the fitted charges, extract `qout_single` from the native
+multi-molecule `qout2`: verify all `N × atom-count` values, the declared atom mapping,
+cross-conformer sharing, equivalence, and frozen-charge constraints, then export
+one molecule's charge block in the installed reader's format. Do not pass an
+unchecked multi-conformer vector to a single-molecule import.
+
+Once `qout_single` is verified, import the charges and generate the parameter file:
+
+```bash
 antechamber -i mol.ac -fi ac -c rc -cf qout_single -o LIG_n5.mol2 -fo mol2 -at gaff2 -dr no
 parmchk2 -i LIG_n5.mol2 -f mol2 -o LIG.frcmod -s gaff2
 ```
-
-Before the final `antechamber` call, extract `qout_single` from the native
-multi-molecule `qout2`: verify all N × atom-count values, the declared atom mapping,
-cross-conformer sharing, equivalence and frozen-charge constraints, then export
-one molecule's charge block in the installed reader's format. Do not pass an
-unchecked multi-conformer vector to a single-molecule import.
 
 For an existing custom-typed template, transfer only the validated charge block
 by atom identity and verify every non-charge field remains unchanged; do not use

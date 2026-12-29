@@ -10,24 +10,23 @@
 | pre_pr | `e_pre_pr` | `pmemd.cuda_SPFP` | 7 rungs x 715000 steps | `md1..md7.{rst7,nc}` |
 | production | `f_pr` | `pmemd.cuda_SPFP` | 200 ns, 20 segments | `md.nc` (joined), `md20.rst7` |
 
-rest_pr and pre_pr run only when `restraints.distance` is non-empty (otherwise
-`status` reports them as skipped). The engine is `pmemd.cuda_SPFP`, else
-`pmemd.cuda`, whichever is first on `PATH`; with neither, mdflow stops and says
+`rest_pr` and `pre_pr` run only when `restraints.distance` is non-empty and the stage's `enabled` flag is `true` (otherwise
+`status` reports them as skipped). For GPU runs, mdflow selects `pmemd.cuda_SPFP` if found on `PATH`, otherwise `pmemd.cuda`; with neither, mdflow stops and says
 where to get pmemd. It does not detect a GPU whose kernels are missing from the
 build (see the Blackwell note below). Set `MDFLOW_FORCE_CPU=1` (with
 `MDFLOW_MPI_NP`) to run `pmemd.MPI` on CPU, or `md.engine: sander` for AmberTools'
-sander. `md.engine: openmm` runs every stage in this table, minimisation included,
-with OpenMM (optionally with NVIDIA cuPotential) from the same `.in` files; see
+sander. `md.engine: openmm` runs every stage in this table, minimization included,
+with OpenMM for aqueous systems (optionally accelerating dynamics with NVIDIA cuPotential) from the same `.in` files (`md.engine: openmm` is refused for membrane systems); see
 [engines.md](engines.md).
 
 ## minimize (b_min)
 
 Two-stage protocol:
 
-1. solvent-only via `ibelly=1, bellymask=':WAT,Na+,Cl-'` — relax water. The
+1. solvent-only via `ibelly=1, bellymask=':WAT,Na+,Cl-'` — relax solvent (water, ions, and for membranes, lipids). The
    default mask is extended by the other water and salt names of the topology
-   (HOH, NA, CL, K+)
-2. unconstrained — relax everything
+   (HOH, NA, CL, K+).
+2. full-system minimization — relax all atoms; configured distance/angle restraints and, for membranes, lipid torsion restraints remain active.
 
 Override per stage:
 
@@ -40,12 +39,12 @@ md:
 
 ## equilibrate (c_eq)
 
-Default recipe: 1 NVT heat-up + 8 NPT stages with descending restraint
-weights; the barostat settings are the same in every NPT stage. The first NPT
-stage is short because the box changes fastest there: pmemd on a GPU can stop
-if a box edge shrinks by several per cent in one run, and a new run starts afresh.
+Default recipe: 1 NVT heat-up segment (`md1`) + 8 NPT segments (`md2`–`md9`) with descending restraint
+weights; the barostat settings are the same in every NPT segment. The first NPT
+segment is short because the box changes fastest there: pmemd on a GPU can stop
+if a box edge shrinks by several percent in one run, and a new run starts afresh.
 
-| stage | ensemble | length | k_restraint (kcal/mol/Å²) |
+| segment | ensemble | length | k_restraint (kcal/mol/Å²) |
 | --- | --- | --- | --- |
 | md1 | NVT, T 100→300 K | 200 ps | 10.0 |
 | md2 | NPT | 10 ps | 10.0 |
@@ -57,7 +56,7 @@ if a box edge shrinks by several per cent in one run, and a new run starts afres
 | md8 | NPT | 100 ps | 0.2 |
 | md9 | NPT | 100 ps | 0.1 |
 
-Override (lengths must equal `len(restraint_weights) - 1`):
+Override (`npt_steps` gives integration steps per NPT segment; its length must equal `len(restraint_weights) - 1`):
 
 ```yaml
 md:
@@ -142,7 +141,7 @@ adding the math libraries of the CUDA tree the pmemd was built with.
 
 Guards worth keeping in a job script: the architecture check (exit before pmemd
 aborts with `no kernel image`), unresolved libraries, a short GPU health probe from
-the *minimised* restart judged by the instantaneous `TEMP` of the last step (a
+the *minimized* restart judged by the instantaneous `TEMP` of the last step (a
 frozen card runs at `TEMP` ≈ 0 and `EKtot` ≈ 0 without crashing), and an
 end-of-stage temperature range check. In an `.out`, the end temperature is the
 last instantaneous `TEMP(K)` before the `A V E R A G E S` block (what the gate
@@ -158,10 +157,9 @@ block, and the `TEMP(K)` further down belongs to `RMS FLUCTUATIONS`.
   it: box dimensions, atom count, net charge, ion counts. A 259,412-atom box where
   the reference is 50,416 is visible in one line and means the input geometry is
   wrong, not the run.
-- **Positional restraints flatter the result.** An angle that holds during `c_eq`
-  may collapse the moment they come off; rest_pr, which has none, is the first
-  honest test. Run a short probe at k = 0 as a control when judging whether a
-  restraint is doing the work.
+- **Test the geometry without positional restraints.** An angle that holds during `c_eq`
+  may collapse once positional restraints are removed; `rest_pr` tests the geometry after positional restraints come off while configured reaction restraints remain active. Run a short probe at `k = 0` as a control when judging whether a
+  restraint is maintaining the geometry.
 - **Passing checks only say that it ran.** Hashes, topology and temperature do not
   answer the scientific question. Put the physical quantity the question depends on
   (attack distance, approach angle, proton-transfer distance) into the first
@@ -188,8 +186,7 @@ block, and the `TEMP(K)` further down belongs to `RMS FLUCTUATIONS`.
   afterwards check whether a restrained coordinate stayed in its window.
 - **`MDFLOW_FORCE_CPU` alone gives you SERIAL pmemd.** Set `MDFLOW_MPI_NP` as well
   and the stage runs `mpirun -np N pmemd.MPI`; `minimize` always does.
-- **resuming.** A stage counts as finished only when its `.out` ends with pmemd's
-  `Total wall time` block. Re-running picks up at the first unfinished `md*` of
+- **resuming.** A stage counts as finished only when its `.out` ends with the engine's completion marker (for example pmemd's `Total wall time` block or sander's `Run   done at` block) and a valid non-empty restart exists. Re-running picks up at the first unfinished `md*` of
   any MD stage directory, and refuses to build on finished stages whose `.in` or
   `disang.rst` differ from what the current `system.yaml` renders. Every reused segment's
   latest `run_record.jsonl` entry must also match the current topology and its predecessor
@@ -208,7 +205,7 @@ block, and the `TEMP(K)` further down belongs to `RMS FLUCTUATIONS`.
   When atoms move, the imaged restart is recorded in `run_record.jsonl`.
   Dynamics with NMR restraints write unwrapped coordinates (`iwrap=0`).
   Image such a trajectory with
-  `autoimage` before you analyse it (`distance_restraints.md`).
+  `autoimage` before you analyze it (`distance_restraints.md`).
 - **a restraint that is applied is not a window that is held.** Measure the
   geometry from the trajectory; see `distance_restraints.md`.
 - **watching a run: `run.log` and `status.json` in each run directory.** `run.log` is one

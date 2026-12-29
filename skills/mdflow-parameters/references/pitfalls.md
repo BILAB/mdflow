@@ -5,21 +5,19 @@
 - **antechamber turns an aromatic ring sp3, types a ketone O as `os`, adds extra
   bonds** → predicted (AlphaFold/Boltz-type) or docked coordinates were handed over
   and antechamber inferred bonds from distances → re-embed from a clean SMILES with
-  RDKit first. Detect the damage by atom-type counts (aromatic `ca`/`na` = 0, an `os`
-  that is not in the SMILES) and by a bond-length change > 0.5 Å across minimisation.
+  RDKit first. Detect the damage by atom-type counts (aromatic `ca`/`na` = 0, or `os` ether/ester assignments that do not match the oxygen environments in the source SMILES) and by a bond-length change > 0.5 Å across minimization.
   Avoid atom names such as `CL1` (two-letter element + digit): tleap reads them as
   chlorine.
 - **antechamber/sqm stops on an odd electron count** → the charge declared for a
   hydrogen-bearing cofactor does not match where its protons actually are → check
   every hydrogen's local distances and the retained bonds across residue
   boundaries, then make species, charge and attachment agree before choosing `-nc`.
-  A proton that moved to a neighbouring residue during a QM step is not in the
+  A proton that moved to a neighboring residue during a QM step is not in the
   classical topology: compare before declaring them consistent. Do not add hydrogens
   to a structure that already carries protons until you know whether an existing one
   must move.
-- **Residue renamed for a protonation state, but MM does not care** → deleting a
-  hydrogen and renaming the residue (CYS→CYM) changes neither charges nor types →
-  use that state's residue parameters and confirm charges and types in the parm7. A
+- **Coordinates edited or residue renamed (CYS→CYM) without rebuilding the topology** → editing coordinates or renaming a residue alone changes neither charges nor types in an existing `parm7` →
+  load that protonation state's residue parameters, rebuild the topology, and confirm charges and types in the `parm7`. A
   charge given to a QM region does not repair the topology.
 - **AM1-BCC charges differ from run to run** → sqm cuts the SCF short for a ligand
   that converges badly (a tighter `scfconv` makes it worse) → when reproducibility
@@ -28,13 +26,13 @@
 
 ## Obtaining existing parameters
 
-- **tleap says `does not have a type`** → look in the shared databases first: the
+- **tleap says `does not have a type`** → check GAFF2 coverage for the intended chemical state first (`single_provenance.md`). If a published set is needed, check the shared databases: the
   AMBER Parameter Database (<http://amber.manchester.ac.uk/>), R.E.DD.B.
-  (<http://q4md-forcefieldtools.org/REDDB/>), the organic force-field page on
+  (<http://q4md-forcefieldtools.org/REDDB/>), and the organic force-field page on
   ambermd.org. Keep prep/frcmod next to `system.yaml`, not in a distributed
-  repository (licences). If the prep's atom type is unknown to GAFF2, add it with
-  `forcefield.extra_atom_types` and fill the remaining terms with
-  `parmchk2 -f prepi -s gaff2`. Write the source down in a PROVENANCE file.
+  repository (licenses). If the prep's atom type is unknown to GAFF2, add it with
+  `forcefield.extra_atom_types`, fill the remaining terms with
+  `parmchk2 -f prepi -s gaff2`, review all inherited and analogy-derived terms before adoption, and write the source down in a PROVENANCE file.
 
 ## Validation
 

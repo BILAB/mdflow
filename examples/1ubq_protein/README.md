@@ -2,26 +2,22 @@
 
 English | [日本語](README.ja.md)
 
-Ubiquitin (PDB 1UBQ, 76 residues, single chain) — used to confirm the
-`a_top → minimize → equilibrate → production` path runs end-to-end on your
-environment.
+Run this single-chain ubiquitin example (PDB 1UBQ, 76 residues) to confirm that `prepare` through `production` works end-to-end in your environment.
 
 ## Run
+
+Complete the [README installation steps](../../README.md#1-install) first, then run from the repository root with the `mdflow` environment active:
 
 ```bash
 cd examples/1ubq_protein
 mdflow run -c system.yaml --to production
 ```
 
-The example uses CPU sander from the environment in `conda-env.yml`.
-The installation check took about 25 seconds on a test machine with two CPU
-threads available (serial sander).
+This example runs 1 replica on CPU `sander` from `conda-env.yml` with the equilibration gate disabled for speed (about 25 seconds on two CPU threads with serial `sander`).
 
-## Reason for omitting the mmpbsa stage
+## Why the `mmpbsa` stage is omitted
 
-1UBQ has no second chain / no ligand, so `mdflow mmpbsa` would raise
-`Cannot derive ligand mask` from `pdb.derive_mmpbsa_masks`. For a real
-protein–ligand MMPBSA worked example see [`../trypsin_benzamidine/`](../trypsin_benzamidine/).
+1UBQ is protein-only, so there is no ligand for MM/PBSA. For a worked protein–ligand workflow with MM/PBSA, see [`../trypsin_benzamidine/README.md`](../trypsin_benzamidine/README.md).
 
 ## Source
 

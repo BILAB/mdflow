@@ -63,10 +63,10 @@ def final_results(out_path: Path) -> Dict | None:
             "rms": float(m.group(3)), "gmax": float(m.group(4))}
 
 
-def _report(b_min: Path, stages: Dict[str, int]) -> Dict:
+def _report(b_min: Path, stages: Dict[str, int], *, lipids_ok: bool | None = None) -> Dict:
     """Say whether each minimisation converged or stopped at maxcyc. Display
     only; mdflow does not judge the gradient."""
-    summary = {}
+    summary: Dict = {}
     for stem, maxcyc in stages.items():
         res = final_results(b_min / f"{stem}.out")
         if res is None:
@@ -77,24 +77,34 @@ def _report(b_min: Path, stages: Dict[str, int]) -> Dict:
                 else f"converged in {res['nstep']} of {maxcyc} cycles")
         print(f"[mdflow] {stem}: {note} (RMS {res['rms']:.4g}, GMAX {res['gmax']:.4g} "
               f"kcal/mol/A)", flush=True, file=sys.stderr)
+    if lipids_ok is not None:
+        summary["lipids_ok"] = lipids_ok
     render.atomic_write_text(b_min / "min_summary.json", json.dumps(summary, indent=2) + "\n")
     return summary
 
 
 def _lipid_torsions(parm: Path, rst: Path):
     """The torsions of the double bonds and stereocentres of the bilayer, and their values in `rst`."""
+    import numpy as np
     from .analysis import load_topology
     from .topology import _read_restart
     top, state = load_topology(parm), _read_restart(rst)
     quads = lipid_configurations(top)
-    return top, quads, torsions(state.coordinates, quads, state.box)
+    values = torsions(state.coordinates, quads, state.box)
+    if not np.isfinite(values).all():
+        bad = [top.atoms[i] for i in dict.fromkeys(quads[k][1] for k in (~np.isfinite(values)).nonzero()[0])]
+        raise RuntimeError(f"degenerate lipid double bond(s) or stereocentre(s) in {rst}: "
+                           f"{', '.join(f'{a.residue.name} {a.residue.idx + 1} {a.name}' for a in bad[:5])}")
+    return top, quads, values
 
 
 def _check_lipids(top, quads, before, rst: Path) -> None:
     """Stop if a double bond or a stereocentre of a lipid is no longer what it was before."""
+    import numpy as np
     from .topology import _read_restart
     state = _read_restart(rst)
-    turned = abs((torsions(state.coordinates, quads, state.box) - before + 180) % 360 - 180) > 90
+    after = torsions(state.coordinates, quads, state.box)
+    turned = (~np.isfinite(after)) | (abs((after - before + 180) % 360 - 180) > 90)
     if turned.any():
         atoms = [top.atoms[i] for i in dict.fromkeys(quads[k][1] for k in turned.nonzero()[0])]
         raise RuntimeError(f"the minimisation changed the configuration of {len(atoms)} double bond(s) or stereocentre(s) "
@@ -191,9 +201,15 @@ def run_minimize(cfg: Dict, workdir: Path, parm: Path, rst: Path,
                     "start": start, **({"imaged_start": coords} if coords != start else {}),
                     "rst7": b_min / f"{stem}.rst7", **{n: b_min / n for n in aux}}, engine_name=engine_name)
 
-    _report(b_min, {"min1": s1["maxcyc"], "min2": s2["maxcyc"]})
     if lipids:
-        _check_lipids(*lipids, b_min / "min2.rst7")
+        try:
+            _check_lipids(*lipids, b_min / "min2.rst7")
+        except Exception:
+            _report(b_min, {"min1": s1["maxcyc"], "min2": s2["maxcyc"]}, lipids_ok=False)
+            raise
+        _report(b_min, {"min1": s1["maxcyc"], "min2": s2["maxcyc"]}, lipids_ok=True)
+    else:
+        _report(b_min, {"min1": s1["maxcyc"], "min2": s2["maxcyc"]})
     if n_done == 2 and (b_min / "min2.pdb").is_file():
         finish_recompute(b_min)
         return b_min / "min2.rst7"

@@ -530,7 +530,8 @@ def topology_residue_sources(topology, reference: str | Path) -> dict[int, dict]
         source = json.loads(mapping.read_text())
     else:
         source = input_solute_residues(reference)
-    final = [r for r in topology.residues if not is_solvent(r.name, n_atoms=len(r.atoms))]
+    flags = solvent_flags([(r.name, len(r.atoms)) for r in topology.residues])
+    final = [r for r, solvent in zip(topology.residues, flags) if not solvent]
     if len(source) != len(final):
         raise ValueError("Input/topology solute residue count differs; cannot map chain identities")
     sources = {}

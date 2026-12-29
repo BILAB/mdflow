@@ -25,7 +25,7 @@ from . import topology, minimize, equilibrate, restrained, production, mmpbsa, g
 from . import restraints as rlib
 from .config import entry_stage
 from .mdstage import INCOMPLETE, check_dependencies, check_incomplete
-from .membrane import has_membrane
+from .membrane import check_presence, has_membrane
 from .completion import (completed_prefix, eq_stems, pre_pr_stems, prod_stems,
                          redo_cmd, rest_pr_stems, stage_finished)
 
@@ -98,7 +98,13 @@ def final_restart(cfg: Dict, rundir: Path, stage: str) -> Path | None:
     if (d / INCOMPLETE).exists():
         return None
     if stage == "minimize":
-        return d / "min2.rst7" if stage_finished(d, "min2") else None
+        if not stage_finished(d, "min2"):
+            return None
+        if has_membrane(cfg):
+            summary_path = d / "min_summary.json"
+            if not summary_path.is_file() or json.loads(summary_path.read_text()).get("lipids_ok") is not True:
+                return None
+        return d / "min2.rst7"
     if stage == "equilibrate":
         return _eq_done(d, cfg)
     if stage == "production":
@@ -196,6 +202,8 @@ def _run_pipeline(cfg: Dict, workdir: Path, from_stage: str, to_stage: str, forc
             f"prepare stage outputs missing in {a_top} ({parm.name}/{rst.name}); "
             f"run --from prepare first."
         )
+    if start > 0:
+        check_presence(cfg, parm)
 
     # Use the actual PDB supplied to LEaP: a CIF roundtrip can regroup repeated
     # chain IDs and move an interleaved cofactor ahead of the ligand.

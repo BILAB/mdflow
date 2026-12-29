@@ -30,7 +30,7 @@ from . import render
 from .completion import redo_cmd
 from .defaults import SALT_IONS
 from .mdstage import begin_recompute, check_incomplete, finish_recompute
-from .membrane import Bilayer, check_presence, has_membrane, pierced_rings
+from .membrane import Bilayer, check_orthogonal_box, check_presence, has_membrane, pierced_rings
 
 
 def _evict_amber_parmed() -> None:
@@ -252,7 +252,8 @@ def prepare_fingerprint(cfg: Dict) -> Dict:
     if cfg["input"].get("parm7"):
         from .config import input_files
         return {"parm7_sha256": _sha256(input_files(cfg, "parm7")[0]),
-                "rst7_sha256": [_sha256(p) for p in input_files(cfg, "rst7")]}
+                "rst7_sha256": [_sha256(p) for p in input_files(cfg, "rst7")],
+                **({"membrane": True} if has_membrane(cfg) else {})}
     root = Path(cfg["_root"])
 
     def _resolve(entry: str) -> Path:
@@ -284,11 +285,15 @@ def check_prepare_reuse(cfg: Dict, a_top: Path) -> None:
     if recorded is None:
         return
     now = prepare_fingerprint(cfg)
-    changed = [k for k in now if recorded.get(k) != now[k]]
+    keys = list(dict.fromkeys([*now, *recorded]))
+    changed = [k for k in keys if recorded.get(k) != now.get(k)]
     if changed:
         raise RuntimeError(
             f"{a_top} was built from different {', '.join(changed)} than system.yaml now "
             f"gives. To rebuild it run {redo_cmd('prepare')}, or restore the old settings.")
+    parm = a_top / "complex.parm7"
+    if parm.is_file():
+        check_presence(cfg, parm)
 
 
 # ---------------------------------------------------------------------------
@@ -453,6 +458,8 @@ def _check_imported(cfg: Dict, parm: Path, rsts: List[Path], trajs: List[Path]) 
         if info["box"] is None:
             raise ValueError(f"{src} has no box. mdflow runs periodic systems only; solvate the "
                              f"system and save the coordinates with the box")
+        if has_membrane(cfg):
+            check_orthogonal_box(info["box"], str(src))
         if start in VELOCITY_STAGES:
             draws_velocities(cfg, src, start)       # refuses replicas that would all start the same
         summary["coordinates"][str(src)] = info      # by path: replicas may share a file name
@@ -722,6 +729,8 @@ def prepare_topology(cfg: Dict, workdir: Path) -> Dict[str, str]:
             keep.add(source.resolve().relative_to(a_top).parts[0])
         except ValueError:
             pass
+    if has_membrane(cfg) and "packing" in keep:
+        raise ValueError(f"configured inputs must not live under {a_top / 'packing'}, which prepare rewrites")
     begin_recompute(a_top, stage="prepare", keep=keep)
 
     canonical_cif = a_top / "complex.cif"

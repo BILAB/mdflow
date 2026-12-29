@@ -48,9 +48,11 @@ def test_written_settings_are_kept_and_reported(tmp_path: Path, capsys) -> None:
     (PDB + "membrane: {}\n", "membrane.lipids is required"),
     (PDB + "membrane: {water_A: 20}\n", "bacterial inner membrane"),
     (PDB + "membrane: {lipids: {POPE: 3, POPG: 0}}\n", "positive number"),
+    (PDB + "membrane: {lipids: {POPC: .inf}}\n", "positive number"),
     (PDB + "membrane: {lipids: {upper: {POPC: 1}}}\n", "both upper and lower"),
     (PDB + "membrane: {lipids: {POPC: 1}, orientation: opm}\n", "input or memembed"),
     (PDB + "membrane: {lipids: {POPC: 1}, water_A: 0}\n", "water_A must be positive"),
+    (PDB + "membrane: {lipids: {POPC: 1}, margin_A: .inf}\n", "margin_A must be positive"),
     (PDB + "membrane: {lipids: {upper: {POPC: 1}, lower: {POPS: 1}}, orientation: memembed}\n", "N-terminus"),
     (POPC + "solvent: {buffer_A: 12}\n", "membrane.margin_A"),
     (POPC + "md: {engine: openmm}\n", "Berendsen"),
@@ -398,3 +400,104 @@ def test_the_series_holds_every_frame_of_every_stage(tmp_path: Path, monkeypatch
     with pytest.raises(FileNotFoundError):
         (tmp_path / "empty").mkdir()
         write_series(tmp_path / "a.parm7", tmp_path / "empty")
+
+
+def test_review_regressions(tmp_path: Path, monkeypatch) -> None:
+    """Regressions found in the pre-release review of membrane support."""
+    from types import SimpleNamespace
+    import json
+    from mdflow import minimize, pdb, pipeline, topology
+    from mdflow.membrane import Bilayer, check_orthogonal_box, pack, pierced_rings, torsions
+
+    # 1. Input inside a_top/packing is refused before prepare removes that directory
+    pack_dir = tmp_path / "a_top" / "packing"
+    pack_dir.mkdir(parents=True)
+    inp = pack_dir / "complex.pdb"
+    inp.write_text(_line(1, "CA", "ALA", 1, (0, 0, 0)) + "END\n")
+    cfg = _config(tmp_path, "input: {pdb: a_top/packing/complex.pdb}\nmembrane: {lipids: {POPC: 1}}\n")
+    with pytest.raises(ValueError, match="a_top/packing"):
+        topology.prepare_topology(cfg, tmp_path)
+    assert inp.is_file()
+
+    # 2. topology_residue_sources skips Lipid21 bilayer residues (mmCIF prepare & chain-ID restraints)
+    sol_pdb = tmp_path / "sol.pdb"
+    sol_pdb.write_text("ATOM      1  CA  ALA A   1       0.000   0.000   0.000  1.00  0.00           C\nEND\n")
+    fake_top = SimpleNamespace(
+        name=str(tmp_path / "complex.parm7"),
+        residues=[SimpleNamespace(idx=0, name="ALA", atoms=[SimpleNamespace(name="CA")])]
+        + [SimpleNamespace(idx=1 + 3 * i + k, name=n, atoms=[SimpleNamespace(name="C")] * sz)
+           for i in range(32) for k, (n, sz) in enumerate(LIPID)],
+    )
+    assert pdb.topology_residue_chains(fake_top, sol_pdb) == {1: "A"}
+
+    # 3. pack keeps solute TER boundaries
+    tool = tmp_path / "bin" / "packmol-memgen"
+    tool.parent.mkdir()
+    import os
+    import sys
+    tool.write_text(FAKE.format(python=sys.executable, dz=0.0, lipid="PA"))
+    tool.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tool.parent}{os.pathsep}{os.environ['PATH']}")
+    two_chain = tmp_path / "dry_two.pdb"
+    two_chain.write_text(
+        _line(1, "C1", "ALA", 1, (0, 0, 0)) + _line(2, "C2", "ALA", 1, (1.5, 0, 0)) + "TER\n"
+        + _line(3, "C1", "GLY", 2, (0, 1, 0)) + _line(4, "C2", "GLY", 2, (0, 0, 1.4)) + "TER\n" + "END\n"
+    )
+    packed_out, _ = pack(_config(tmp_path, POPC), two_chain, tmp_path / "p_ter")
+    packed_lines = packed_out.read_text().splitlines()
+    assert [i for i, l in enumerate(packed_lines) if l.startswith("TER")] == [2, 5]
+
+    # 4. Failed lipid configuration check in minimize blocks final_restart and status
+    b_min = tmp_path / "rep01" / "b_min"
+    b_min.mkdir(parents=True)
+    (b_min / "min2.out").write_text("Total wall time: 1.0 s\n")
+    (b_min / "min2.rst7").write_text("nonempty\n")
+    (b_min / "min_summary.json").write_text(json.dumps({"lipids_ok": False}))
+    mcfg = _config(tmp_path, POPC)
+    assert pipeline.final_restart(mcfg, tmp_path / "rep01", "minimize") is None
+    assert pipeline.status(tmp_path, mcfg, tmp_path / "rep01")["minimize"] is False
+    (b_min / "min_summary.json").write_text(json.dumps({"lipids_ok": True}))
+    assert pipeline.final_restart(mcfg, tmp_path / "rep01", "minimize") == b_min / "min2.rst7"
+
+    # 5. Removing membrane from system.yaml is caught by check_prepare_reuse
+    a_top = tmp_path / "reuse" / "a_top"
+    a_top.mkdir(parents=True)
+    (tmp_path / "complex.pdb").write_text(_line(1, "CA", "ALA", 1, (0, 0, 0)) + "END\n")
+    m_fp = topology.prepare_fingerprint(_config(tmp_path, POPC))
+    (a_top / "prepare_summary.json").write_text(json.dumps({"built_from": m_fp}))
+    with pytest.raises(RuntimeError, match="membrane"):
+        topology.check_prepare_reuse(_config(tmp_path, PDB), a_top)
+
+    # 6. pierced_rings catches rings wrapped atom by atom across periodic boundaries
+    sys_wrapped = _ring_system([[0.2, 0.1, -0.7], [0.0, 0.3, 0.8]], shift=0.0)
+    sys_wrapped.coordinates = np.mod(np.asarray(sys_wrapped.coordinates), 100.0)
+    assert pierced_rings(sys_wrapped) == ["PHE 1 by PA 2"]
+
+    # 7. Non-orthogonal and non-finite boxes are refused
+    with pytest.raises(ValueError, match="orthogonal"):
+        check_orthogonal_box([60.0, 50.0, 80.0, 90.0, 90.0, 60.0])
+    with pytest.raises(ValueError, match="finite and positive"):
+        check_orthogonal_box([60.0, float("inf"), 80.0])
+
+    # 8. Degenerate lipid torsion (coincident atoms) yields NaN and fails _check_lipids
+    top_deg, at = _lipid_with_marks()
+    quads = [(at["C1"], at["C2"], at["C3"], at["C4"])]
+    xyz_deg = np.zeros((len(top_deg.atoms), 3))
+    vals_deg = torsions(xyz_deg, quads, [60.0, 60.0, 60.0])
+    assert np.isnan(vals_deg[0])
+    monkeypatch.setattr(topology, "_read_restart", lambda _: SimpleNamespace(coordinates=xyz_deg, box=[60.0, 60.0, 60.0]))
+    with pytest.raises(RuntimeError, match="changed the configuration"):
+        minimize._check_lipids(top_deg, quads, np.array([0.0]), Path("min2.rst7"))
+
+    # 9. Bilayer recognizes SOL water and refuses fewer than MIN_BILAYER_LIPIDS
+    with pytest.raises(ValueError, match="no Lipid21 bilayer"):
+        Bilayer([("ALA", 10)] + LIPID * 2, [])
+    residues = LIPID * 32 + [("SOL", 3)]
+    p_idx = [sum(r[1] for r in residues[:3 * i + 1]) for i in range(32)]
+    xyz_sol = np.zeros((sum(r[1] for r in residues), 3))
+    for i in range(32):
+        side = 1 if i % 2 else -1
+        s0 = sum(r[1] for r in residues[:3 * i])
+        xyz_sol[s0:s0 + 134, 2] = side * 12.0
+        xyz_sol[p_idx[i], 2] = side * 19.0
+    assert Bilayer(residues, p_idx).measure(xyz_sol, [60.0, 60.0, 80.0])["core_water"] == 1

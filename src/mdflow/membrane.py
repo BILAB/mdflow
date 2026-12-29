@@ -8,6 +8,7 @@ tension), the settings with which Lipid21 was validated (doi 10.1021/acs.jctc.1c
 """
 from __future__ import annotations
 
+import math
 import re
 import shutil
 import subprocess
@@ -35,7 +36,7 @@ def _leaflet(value: Any, where: str) -> Dict[str, float]:
     if not isinstance(value, dict) or not value:
         raise ValueError(f"{where} must map lipid names to their proportions, e.g. {{POPE: 3, POPG: 1}}")
     for name, share in value.items():
-        if not isinstance(name, str) or type(share) not in (int, float) or not share > 0:
+        if not isinstance(name, str) or type(share) not in (int, float) or not (math.isfinite(share) and share > 0):
             raise ValueError(f"{where}: {name!r}: {share!r} is not a lipid name with a positive number")
     return dict(value)
 
@@ -75,7 +76,7 @@ def apply_settings(cfg: Dict[str, Any], user_cfg: Dict[str, Any], path: Path) ->
             raise ValueError(f"{path}: membrane.orientation: memembed always puts the N-terminus on the lower side, so "
                              f"the leaflets could be exchanged. Orient the protein first, and use orientation: input")
         for key in ("margin_A", "water_A"):
-            if not mem[key] > 0:
+            if not (math.isfinite(mem[key]) and mem[key] > 0):
                 raise ValueError(f"{path}: membrane.{key} must be positive")
         if (user_cfg.get("solvent") or {}).get("buffer_A") is not None:
             raise ValueError(f"{path}: solvent.buffer_A has no effect with a membrane. Set membrane.margin_A "
@@ -173,13 +174,33 @@ def lipid_configurations(top) -> List[Tuple[int, int, int, int]]:
     return out
 
 
+def check_orthogonal_box(box: Sequence[float] | None, where: str = "membrane") -> None:
+    """Membrane area, thickness and nearest-image geometry require an orthogonal periodic box."""
+    if box is None or len(box) < 3:
+        raise ValueError(f"{where}: a periodic box is required for a membrane system")
+    lengths = [float(v) for v in box[:3]]
+    if not all(math.isfinite(v) and v > 0 for v in lengths):
+        raise ValueError(f"{where}: box lengths must be finite and positive, got {lengths}")
+    if len(box) >= 6:
+        angles = [float(a) for a in box[3:6]]
+        if not all(math.isfinite(a) and abs(a - 90.0) <= 0.1 for a in angles):
+            raise ValueError(f"{where}: membrane systems require an orthogonal box (90 deg angles), got {angles}")
+
+
 def torsions(xyz, quads: Sequence[Tuple[int, int, int, int]], box: Sequence[float]):
-    """The torsions in degrees, between the nearest images of the atoms."""
+    """The torsions in degrees, between the nearest images of the atoms. Degenerate quadruples give NaN."""
     import numpy as np
+    check_orthogonal_box(box, "torsions")
     x, size = np.asarray(xyz, dtype=float).reshape(-1, 3)[np.array(quads)], np.asarray(box[:3], dtype=float)
     a, b, c = (d - size * np.round(d / size) for d in (x[:, k + 1] - x[:, k] for k in range(3)))
     n, m = np.cross(a, b), np.cross(b, c)
-    return np.degrees(np.arctan2((np.cross(n, m) * b).sum(1) / np.linalg.norm(b, axis=1), (n * m).sum(1)))
+    norm_b = np.linalg.norm(b, axis=1)
+    bad = (norm_b < 1e-8) | (np.linalg.norm(n, axis=1) < 1e-8) | (np.linalg.norm(m, axis=1) < 1e-8)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = np.degrees(np.arctan2((np.cross(n, m) * b).sum(1) / norm_b, (n * m).sum(1)))
+    out = np.asarray(out, dtype=float)
+    out[bad] = np.nan
+    return out
 
 
 def hold_configurations(quads: Sequence[Tuple[int, int, int, int]], values) -> str:
@@ -195,14 +216,17 @@ class Bilayer:
 
     def __init__(self, residues: Sequence[Tuple[str, int]], phosphorus):
         import numpy as np
+        from .pdb import WATER_NAMES
         ends = np.cumsum([n for _, n in residues])
         starts = ends - np.array([n for _, n in residues])
         inside = [k for molecule in lipid_molecules(residues) for k in molecule]
+        if not inside:
+            raise ValueError(f"no Lipid21 bilayer found (need at least {defaults.MIN_BILAYER_LIPIDS} phospholipids)")
         heads = {k for k in inside if residues[k][0] in LIPID21_HEADS}
         p = np.asarray(phosphorus, dtype=int)
         self.phosphorus = p[[k in heads for k in np.searchsorted(ends, p, side="right")]]
         self.tails = np.concatenate([np.arange(starts[k], ends[k]) for k in inside if residues[k][0] in LIPID21_TAILS])
-        self.water = np.array([s for (name, _), s in zip(residues, starts) if name in ("WAT", "HOH")], dtype=int)
+        self.water = np.array([s for (name, _), s in zip(residues, starts) if name in WATER_NAMES], dtype=int)
 
     @classmethod
     def of(cls, top) -> "Bilayer":
@@ -212,6 +236,7 @@ class Bilayer:
         """Area of the box, phospholipids per leaflet, distance of their phosphorus planes, and water
         molecules in the middle 20 A of the bilayer (pores of the protein included)."""
         import numpy as np
+        check_orthogonal_box(box, "Bilayer.measure")
         z, edge = np.asarray(xyz, dtype=float).reshape(-1, 3)[:, 2], float(box[2])
         # the middle of the tails, also if the bilayer lies across the face of the box
         angle = 2 * np.pi * z[self.tails] / edge
@@ -238,8 +263,11 @@ def write_series(parm: Path, rundir: Path) -> Path:
             [p for p in [rundir / stage / "md.nc"] if p.is_file()]
         for path in files:
             with _nc(path) as saved:
+                angles = saved["cell_angles"] if "cell_angles" in saved else None
                 for k, time in enumerate(saved["time"][:]):
-                    found = bilayer.measure(saved["coordinates"][k], saved["cell_lengths"][k])
+                    box = ([*saved["cell_lengths"][k], *angles[k]] if angles is not None
+                           else saved["cell_lengths"][k])
+                    found = bilayer.measure(saved["coordinates"][k], box)
                     rows.append(f"{stage}\t{float(time):.1f}\t{found['area_A2']}\t{found['thickness_A']}\t"
                                 f"{found['upper']}\t{found['lower']}\t{found['core_water']}\n")
     if len(rows) == 1:
@@ -298,8 +326,10 @@ def pack(cfg: Dict[str, Any], solute: Path, directory: Path) -> Tuple[Path, List
     values = [float(v) for v in limits.group(1).split()]
     box = [round(b - a, 3) for a, b in zip(values[:3], values[3:])]
 
-    # packmol-memgen renames the solute, so its own lines are kept and moved along
-    own, lines = _atoms(solute), _atoms(packed)
+    # packmol-memgen renames the solute, so its own lines (and TER boundaries) are kept and moved along
+    own_all = [line for line in solute.read_text().splitlines(keepends=True)
+               if line.startswith(("ATOM  ", "HETATM", "TER"))]
+    own, lines = [line for line in own_all if line.startswith(("ATOM  ", "HETATM"))], _atoms(packed)
     a, b = _positions(own), _positions(lines[:len(own)])
     if len(b) != len(a):
         raise RuntimeError(f"{packed} has fewer atoms than the solute")
@@ -322,8 +352,13 @@ def pack(cfg: Dict[str, Any], solute: Path, directory: Path) -> Tuple[Path, List
         raise RuntimeError(f"{packed} holds no lipid")
     out = directory.parent / "membrane.pdb"
     with open(out, "w") as fh:
-        for line, x in zip(own, moved):
-            fh.write(f"{line[:30]}{x[0]:8.3f}{x[1]:8.3f}{x[2]:8.3f}{line[54:]}")
+        coords = iter(moved)
+        for line in own_all:
+            if line.startswith("TER"):
+                fh.write(line)
+            else:
+                x = next(coords)
+                fh.write(f"{line[:30]}{x[0]:8.3f}{x[1]:8.3f}{x[2]:8.3f}{line[54:]}")
         fh.writelines(rest)
     return out, box
 
@@ -357,21 +392,28 @@ def pierced_rings(top) -> List[str]:
                 extend(path + [k])
     for start in near:
         extend([start])
+    check_orthogonal_box(top.box, "pierced_rings")
     xyz, box = np.asarray(top.coordinates, dtype=float).reshape(-1, 3), np.asarray(top.box[:3], dtype=float)
     ends = np.array(bonds)
-    wrapped = np.minimum(np.mod(xyz[ends].mean(1), box), np.nextafter(box, 0))
+    diff = xyz[ends[:, 1]] - xyz[ends[:, 0]]
+    diff -= box * np.round(diff / box)
+    wrapped = np.minimum(np.mod(xyz[ends[:, 0]] + 0.5 * diff, box), np.nextafter(box, 0))
     middles, found = cKDTree(wrapped, boxsize=box), []
     for members, ring in rings.items():
-        corner = xyz[ring]
+        origin = xyz[ring[0]]
+        rel = xyz[ring] - origin
+        rel -= box * np.round(rel / box)
+        corner = origin + rel
         centre = corner.mean(0)
         normal = np.linalg.svd(corner - centre)[2][2]
-        for k in middles.query_ball_point(np.mod(centre, box), 2.5):
+        query = np.minimum(np.mod(centre, box), np.nextafter(box, 0))
+        for k in middles.query_ball_point(query, 2.5):
             a, b = bonds[k]
             if members & {a, b} or of[ring[0]] == of[a] == "solute":
                 continue
             start = xyz[a] - centre
             start -= box * np.round(start / box)
-            step = xyz[b] - xyz[a]
+            step = diff[k]
             u, v = start @ normal, (start + step) @ normal
             if u * v >= 0:
                 continue

@@ -3,11 +3,11 @@ name: mdflow-parameters
 description: Prepare and validate Amber-compatible parameters for a non-standard ligand, cofactor or modified residue. Check GAFF2 coverage, charge accuracy and relevant torsion profiles before MD; retain validated terms and refit only where reference comparisons require it. Covers RESP ESP refinement, UMA-assisted torsion fitting and independent validation. Use when preparing ligand parameters, when `tleap` reports missing types, or when a published set may not cover the intended chemical state. For running MD, see the mdflow skill.
 ---
 
-# mdflow-parameters: parameters for anything tleap does not know
+# mdflow-parameters: non-standard ligands, cofactors, and modified residues
 
 `mdflow prepare` stops with `FATAL: Atom .R<X>.A<Y> does not have a type` when the
 input carries a residue that no loaded force field defines. This skill is the
-procedure for producing the `.prep`/`.mol2` + `.frcmod` pair that fixes it, and for
+procedure for producing the `.prep`/`.mol2` (or `.lib`/`.off` for modified residues) + `.frcmod` pair that fixes it, and for
 deciding whether to derive one at all. The default GAFF2 + ABCG2 route and
 complete community parameter sets are described in `../mdflow/forcefield_setup.md`; read that first for a
 covered organic molecule. RESP and GAFF/AM1-BCC remain available when requested.
@@ -66,20 +66,18 @@ Details, the GAFF2 check and how to spot a fabricated set:
 
 ## Procedure
 
-1. **Settle protonation state and conformers first** — both silently become
-   permanent. [`references/seed.md`](references/seed.md)
-2. **Geometry** in the phase the model will live in (implicit water), including the
+1. **Settle protonation state and conformers first** — the declared chemical state and saved conformer ensemble feed all subsequent steps. [`references/seed.md`](references/seed.md)
+2. **Geometry**: optimize conformers in implicit water (ALPB), handling the
    electronic-temperature failure of xTB for multiply charged anions.
    [`references/geometry.md`](references/geometry.md)
-3. **Charges for the requested RESP route**: gas-phase HF/6-31G(d) Merz-Kollman ESP, two-stage RESP over the whole
-   ensemble, adaptive ESP refinement and independent validation before adoption.
+3. **Charges for the requested RESP route**: gas-phase HF/6-31G(d) Merz-Kollman ESP on the saved geometries, two-stage RESP over the whole
+   ensemble, adaptive ESP refinement, and independent validation before adoption.
    [`references/charges.md`](references/charges.md)
 4. **Bonded terms**: retain validated baseline terms; use ensemble Hessian
    projection when deriving bonds/angles, and relaxed scans to validate and,
    when needed, fit proper torsions.
    [`references/bonded_terms.md`](references/bonded_terms.md)
-5. **Validate** the deployed file, then decide between candidate sets by
-   reproducing the reference structure, not by comparing force constants; record
+5. **Validate** the deployed file, then compare candidate sets using reference-geometry reproduction together with the independent energy, force, and torsion checks above, rather than comparing force constants alone; record
    what you chose. [`references/validation.md`](references/validation.md)
 
 Symptom → cause → fix list for the steps above:
@@ -99,4 +97,4 @@ Symptom → cause → fix list for the steps above:
 It holds the files referenced by `forcefield.custom_prep` and `custom_frcmod`, plus the record
 described at the end of `references/validation.md`. Keep them next to
 `system.yaml`; `mdflow prepare` copies them into `a_top/`. Do not put third-party
-prep/frcmod files into a repository you distribute (their licences differ).
+prep/frcmod files into a repository you distribute (their licenses differ).

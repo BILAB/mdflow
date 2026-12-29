@@ -4,7 +4,7 @@ English | [日本語](agents.ja.md)
 
 ## MCP
 
-Install the optional `mcp` extra (`pip install -e '.[mcp]'`),
+With the `mdflow` environment active at the repository root, install the optional Model Context Protocol (MCP) extra (`pip install -e '.[mcp]'`),
 then register the stdio server with Claude Code:
 
 ```bash
@@ -12,19 +12,24 @@ claude mcp add mdflow -- mdflow-mcp
 ```
 
 Claude Code can then call `prepare`, `run`, `render_submit_script`, `status`,
-and per-stage tools. See [`skills/mdflow/mcp_usage.md`](../skills/mdflow/mcp_usage.md)
+and per-stage tools (all tools accept `config_path`, optional `workdir`, and optional `replica`). See [`skills/mdflow/mcp_usage.md`](../skills/mdflow/mcp_usage.md)
 for the full tool list and input schemas.
 
-## skills
+## Skills
 
 `skills/` holds `mdflow` and the supporting `mdflow-parameters` bundle. The
 same Markdown resources work with Claude Code, Codex, and Antigravity. Keep both
 bundles together so that parameter references resolve.
 
-For Claude Code, copy the bundles or load this repository as a local plugin:
+For Claude Code, either copy the bundles into your skills directory:
 
 ```bash
 cp -r skills/* ~/.claude/skills/
+```
+
+or load this repository as a local plugin:
+
+```bash
 claude --plugin-dir /absolute/path/to/mdflow
 ```
 
@@ -52,7 +57,7 @@ agy plugin validate --strict "$plugin_dir"
 | `engines.md` | pmemd, sander, OpenMM and cuPotential: what each runs, input mapping, differences, requirements |
 | `distance_restraints.md` | NMR `disang.rst` generator, angle restraints |
 | `restraint_recipes.md` | what to restrain for each reaction type; NAC criteria are not restraint targets |
-| `run_mmpbsa.md` | GB or PB / decomp / strip masks |
+| `run_mmpbsa.md` | choose a solvent model (GB or PB), energy decomposition, and strip masks |
 | `pitfalls.md` | symptom → cause → fix for builds, restraints, audits, cpptraj analysis |
 | `mcp_usage.md` | MCP server install + tool list |
 | `analysis.md` | RMSD/RMSF/PCA/NAC, optional measurements, RMSD clustering, NAC statistics, joint distributions, error estimates, native-frame sampling, provenance, and reports |
@@ -60,7 +65,7 @@ agy plugin validate --strict "$plugin_dir"
 | `assets/report-template.md` | editable writing template for methods, results, interpretation, and limits |
 | `assets/report-template.html` | standalone report template with the same layout, typography, tables, and light/dark colors as the generated report |
 
-## non-standard parameters
+## Non-standard parameters
 
 `skills/mdflow-parameters/` is the procedure for a ligand, cofactor, or modified
 residue that tleap does not know:

@@ -1,7 +1,6 @@
 # mdflow MCP server
 
-Use `mdflow-mcp` (an executable installed with the `mcp` extra) to drive the
-pipeline from Claude Code.
+The `mcp` extra installs `mdflow-mcp`, a Model Context Protocol (MCP) server for calling mdflow stages from Claude Code.
 
 ## install + register
 
@@ -15,27 +14,28 @@ Claude can now call the tools below over stdio.
 
 ## tools
 
-| name | input | what it does |
-| --- | --- | --- |
-| `status` | `{config_path}` | report which stages have outputs |
-| `prepare` | `{config_path[, workdir]}` | run a_top |
-| `minimize` | same | run b_min |
-| `equilibrate` | same | run c_eq |
-| `rest_pr` | same | run d_rest_pr (skipped without restraints) |
-| `pre_pr` | same | run e_pre_pr (skipped without restraints) |
-| `production` | same | run f_pr |
-| `mmpbsa` | same | run g_mmpbsa |
-| `run` | `{config_path[, from_stage, to_stage, force]}` | full pipeline (mirrors CLI `run`) |
-| `render_submit_script` | `{config_path[, site, jobname, replica]}` | emit a submit script (no qsub) |
+All 10 tools require `config_path` and accept optional `workdir` and `replica`. Additional optional inputs are listed per tool below.
 
-The server's stdout carries only the MCP messages: the output of pmemd, tleap
+| name | extra inputs | what it does |
+| --- | --- | --- |
+| `status` | — | report which stages have outputs |
+| `prepare` | — | prepare the topology (`a_top`) |
+| `minimize` | — | minimize the system (`b_min`) |
+| `equilibrate` | — | equilibrate the system (`c_eq`) |
+| `rest_pr` | — | run restrained MD (`d_rest_pr`; skipped without restraints or if disabled) |
+| `pre_pr` | — | gradually release restraints (`e_pre_pr`; skipped without restraints or if disabled) |
+| `production` | — | run production MD (`f_pr`) |
+| `mmpbsa` | — | run MM/PBSA (`g_mmpbsa`; skipped for membrane systems) |
+| `run` | `from_stage`, `to_stage`, `force` | full pipeline (mirrors CLI `run`) |
+| `render_submit_script` | `site`, `jobname`, `from_stage`, `to_stage` | return the submit script text without submitting |
+
+The server's stdout carries only the MCP messages: the output of pmemd, tleap,
 and MMPBSA.py goes to stderr or to files in the stage directory, and a tool
 returns its result when the stage ends. For multi-hour jobs, prefer
-`render_submit_script` + an out-of-band `qsub`, not the in-process tool.
+`render_submit_script` and submit with your configured scheduler (`qsub`, `sbatch`, etc.), or use CLI `mdflow submit`, rather than running in-process.
 
 ## non-goals
 
-- The MCP server does NOT submit to the scheduler itself. Render the script
-  and let the user (or the CLI's `mdflow submit`) call `qsub`.
-- Trajectory analysis (RMSD plots, contact maps, etc.) is not exposed. Use
-  cpptraj / MDAnalysis directly.
+- The MCP server does not submit to the scheduler itself. Render the script
+  and submit with your site's scheduler command (or run CLI `mdflow submit`).
+- Trajectory analysis is not exposed as MCP tools. Use CLI `mdflow analyze`, `mdflow sample`, and `mdflow report` ([analysis.md](analysis.md)), or `cpptraj` / MDAnalysis directly.

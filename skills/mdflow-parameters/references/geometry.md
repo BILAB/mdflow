@@ -1,7 +1,11 @@
 # Geometry: UMA-s-1.2 + xTB ALPB(water)
 
+Prepare `seed.xyz` first ([seed.md](seed.md)) and install `pdb2reaction` with UMA and xTB support. Set `charge` to the declared integer net charge and `mult` to the spin multiplicity (`1` for a closed-shell singlet):
+
 ```bash
-pdb2reaction opt -i seed.xyz -q <CHARGE> -m 1 -b uma \
+charge=0   # replace with the declared integer net charge
+mult=1     # spin multiplicity
+pdb2reaction opt -i seed.xyz -q "$charge" -m "$mult" -b uma \
   --solvent water --solvent-model alpb --thresh baker -o uma_opt_water
 ```
 
@@ -29,8 +33,7 @@ establish compatibility or replace validation of the assembled model.
 
 ## Optimize in solvent, not vacuum
 
-For a zwitterion or a multiply charged species the gas phase is not a mild
-approximation, it changes the answer. Phospholysine (N-ζ bonded to CE/P/H/H,
+For a zwitterion or a multiply charged species, optimizing in vacuum can change the geometry substantially. Phospholysine (N-ζ bonded to CE/P/H/H,
 formally +1 against a −2 phosphate) gave N–P 2.0973 Å in vacuum and **1.8880 Å with
 ALPB water**; experimental phosphoramidate is about 1.77 Å and the literature
 force-field value 1.840 Å. Gas-phase HF/6-31G(d) independently gave 2.156 Å, so
@@ -53,8 +56,7 @@ XTBError: xTB failed (mode=grad, solvent_model=alpb, solvent=none) rc=1
   HL-Gap   0.0052259 Eh   0.1422 eV      <- near zero, this is the diagnosis
 ```
 
-**Raising `--iterations` does not help** — verified: 500 iterations converge to the
-same solution with the same gap. The fix is Fermi smearing at a finite electronic
+**Raising `--iterations` does not help** — verified: increasing the iteration limit to 500 did not remove the near-zero gap or resolve the instability. The fix is Fermi smearing at a finite electronic
 temperature, which gives near-degenerate orbitals fractional occupation so a small
 reordering no longer flips the density discontinuously. xTB's default is **300 K**.
 Measured on one seed: 300 K gap 0.0030 Eh, 500 K 0.0050, 1000 K 0.0098, 5000 K

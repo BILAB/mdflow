@@ -6,7 +6,7 @@ saved, atom-mapped conformer ensemble (`geometry.md`): Seminario for bonds
 angles (Allen, Payne, Cole, *J. Chem. Theory Comput.* **2018**, 14, 274–281, doi
 10.1021/acs.jctc.7b00785), averaged over the ensemble and over equivalent terms.
 
-**Take the Hessian in the phase the geometry was optimised in.** A gas-phase Hessian
+**Take the Hessian in the phase the geometry was optimized in.** A gas-phase Hessian
 at a structure that is not a minimum along the coordinate of interest gives a
 *negative* force constant — that is what produced −31.08 kcal/mol/Å² for a
 phospholysine N–P bond that was then hidden behind SCEE=1000. The same projection at
@@ -18,11 +18,11 @@ P–O, the pairs of them) is what keeps chemically equivalent atoms equivalent.
 
 Relaxed scans are a poor substitute for the Hessian near the minimum: within
 ±0.05 Å the energy differences were 0.1–0.6 kcal/mol, the same size as the residual
-strain each constrained optimisation leaves, so adjacent points implied k = 12.4 and
-k = 271.2 and a harmonic fit slid from 58.8 to 90.1 with the window alone. Finer
+strain each constrained optimization leaves, so adjacent points implied k = 12.4 and
+k = 271.2 kcal/mol/Å² and the fitted harmonic force constant shifted from 58.8 to 90.1 kcal/mol/Å² with the fit window alone. Finer
 steps made it worse. Keep scans for the outer anharmonic region. `pdb2reaction scan`
-defaults to `--max-step-size 0.2` Å, which leaves a hole across the minimum; use
-0.05 when the profile is to be fitted.
+defaults to `--max-step-size 0.2` Å, which can leave the minimum region under-sampled in this example; use
+0.05 Å when the profile is to be fitted.
 
 ## When you are filling gaps in someone else's set instead
 
@@ -32,12 +32,12 @@ defaults to `--max-step-size 0.2` Å, which leaves a hole across the minimum; us
 grep -o "penalty score=[ ]*[0-9.]*" LIG.frcmod | sed 's/.*=//' | sort -rn | head
 ```
 
-Assess generic impropers using their mapped centres, neighbours and ensemble
+Assess generic impropers using their mapped centers, neighbors, and ensemble
 planarity, as described in `single_provenance.md`; there is no universal score
 cutoff that establishes their validity. A *proper* dihedral at penalty
 136 or 223 is a guess, and it matters when that dihedral is the one controlling
 whether the reactive groups can reach each other. Re-deriving charges does nothing
-for it — it needs a relaxed torsion scan and a refit.
+for it — run a relaxed torsion scan for high-penalty, reaction-relevant torsions and refit if the reference profile comparison shows a discrepancy.
 
 ## Proper-torsion validation and fitting before MD
 
@@ -119,6 +119,6 @@ energy before blaming the bond term. In one case r0 = 1.840 Å sampled at ~1.65 
 the cause was the 1-4 Coulomb across that bond, about −160 kcal/mol and strongly
 distance dependent. The right response is to fit the bonded term with the
 **standard** 1-4 scaling in place, not to switch 1-4 off (SCEE=1000) so a wrong
-minimum survives. Sanity-check the force constant against GAFF2's nearest analogue —
-`n3-p5` 294.50/1.6846 for a neutral amine–phosphorus bond, `n4-p5` 128.63/2.0108 for
+minimum survives. Sanity-check the force constant against GAFF2's nearest analog —
+`n3-p5` (force constant 294.50 kcal/mol/Å², equilibrium length 1.6846 Å) for a neutral amine–phosphorus bond, `n4-p5` (128.63 kcal/mol/Å², 2.0108 Å) for
 a protonated one — rather than against an unrelated bond type.

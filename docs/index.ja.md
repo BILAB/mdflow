@@ -9,10 +9,11 @@
 | [パイプラインの実行](running.ja.md) | ステージと出力ディレクトリ、平衡化の判定（gate）、再開、実行の監視 |
 | [設定](configuration.ja.md) | 最小限の `system.yaml`、水モデル、入力構造、拘束、平衡化の設定、デフォルト値 |
 | [別のツールで構築した系](imported_systems.ja.md) | `input.parm7` と `input.rst7`、開始するステージ、速度の扱い |
-| [膜タンパク質](membrane.ja.md) | 溶質を囲む脂質二重層：組成、向き、設定、検査 |
+| [膜タンパク質](membrane.ja.md) | Lipid21 平面二重層：配向、組成、設定、安全検査、`mdflow membrane` |
 | [エンジンと AMBER のビルド](engines.ja.md) | pmemd と sander、OpenMM と cuPotential、MPI 版の AmberTools、AMBER のバージョン、エンジンの選択 |
 | [HPC への投入](hpc.ja.md) | サイトプロファイル、`mdflow submit` |
 | [トラジェクトリ解析と報告書](analysis.ja.md) | `analysis.yaml`、`mdflow analyze`、`mdflow sample`、`mdflow report` |
+| [MM/PBSA 設定リファレンス（英語）](../skills/mdflow/run_mmpbsa.md) | GB/PB 溶媒モデル、受容体・リガンド分割、エネルギー分解、除去マスク |
 | [対象と既知の制限](scope_and_limits.ja.md) | 対応する力場、別の構成の選択肢、実行の停止や意図しない挙動につながる点 |
 | [agent skill と MCP](agents.ja.md) | MCP サーバ、skill の `mdflow` と `mdflow-parameters` |
 | [検証の範囲](../benchmark.ja.md) | リリース時の検証に使った系、モデル、テスト |

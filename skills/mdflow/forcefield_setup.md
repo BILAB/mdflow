@@ -1,8 +1,8 @@
 # Force-field parameterization for non-standard residues
 
 When `tleap` reports `FATAL: Atom .R<X>.A<Y> does not have a type` for a
-ligand, you need a custom topology + parameter pair (`.prep` / `.mol2` +
-`.frcmod`). Drop both files in the `system.yaml` directory and reference them
+ligand, supply a residue template (`.prep` or `.mol2`, or `.lib`/`.off` for modified residues) and any required parameter additions
+(`.frcmod`). Place the template and any required `.frcmod` in the `system.yaml` directory and reference them
 under `forcefield.custom_prep` / `custom_frcmod`.
 
 This file covers the fast routes. When a published set may not cover your
@@ -24,17 +24,17 @@ Keep GAFF2/ABCG2 as the default; selecting RESP does not waive torsion validatio
 ## decision tree
 
 ```
-ligand is a standard biomolecule?
-├── yes — already covered by ff19SB / gaff2 → no extra files needed
-└── no  — small molecule (single residue)?
+covered by a loaded biomolecular template in the intended chemical state?
+├── yes — already covered by loaded force fields (e.g., ff19SB) → no extra files needed
+└── no  — single-residue organic molecule?
     ├── yes — GAFF2 + ABCG2 charges via antechamber (default)
     │         OR GAFF2 + RESP when requested
     │         OR GAFF + AM1-BCC when requested
-    └── no  — cofactor (ATP, NADH, FAD, NAD, NADP, GTP, …)
+    └── no  — cofactor (ATP, NADH, FAD, NAD, NADP, GTP, …) or modified residue
               → validate whole-molecule GAFF2/ABCG2 coverage, or inspect a
                 complete, state-matched published model. Do not infer that
                 a published name guarantees the right charge/protonation.
-                For gaps or a requested RESP derivation, use mdflow-parameters.
+                For gaps or custom derivation (including RESP), use mdflow-parameters.
 ```
 
 ## community prep / parameter sources
@@ -77,8 +77,9 @@ The mdflow CLI loads supplied parameters; it does not assign ligand charges
 automatically. Preserve the native charge calculation, correction-table version,
 and all intermediate files for validation.
 
+Start from a clean `.mol2` file of the ligand in the intended protonation state, and set `-nc` (formal net charge) and `-m` (spin multiplicity) to match your species (the example below uses neutral singlet `0` and `1`):
+
 ```bash
-# starting from a clean SDF / mol2 of the ligand at the right protonation state
 antechamber -i ligand.mol2 -fi mol2 -o lig.prep -fo prepi \
     -c abcg2 -at gaff2 -nc 0 -m 1 -rn LIG -pf n
 parmchk2 -i lig.prep -f prepi -o frcmod.lig -s gaff2
@@ -165,6 +166,8 @@ Title
 Gaussian to print the points needed for RESP fitting.
 
 ### B3. antechamber → mol2 with RESP charges
+
+Save the Gaussian output from step B2 as `ligand_resp.log`, and set `-nc` and `-m` to match your species:
 
 ```bash
 antechamber -i ligand_resp.log -fi gout -o LIG.mol2 -fo mol2 \

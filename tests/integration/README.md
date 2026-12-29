@@ -17,8 +17,8 @@ python -m pytest tests/integration -q
 ```
 
 Tests that need a GPU set `MDFLOW_FORCE_CPU=1` if `pmemd.cuda_SPFP` is
-not on PATH (e.g. Blackwell-only nodes with stock AMBER 24 builds —
-see "picking AMBER versions" in the top-level README).
+not on PATH (e.g., Blackwell-only nodes with stock AMBER 24 builds —
+see [Picking AMBER versions](../../docs/engines.md#picking-amber-versions)).
 
 ## Honest status
 

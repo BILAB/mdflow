@@ -2,15 +2,9 @@
 
 English | [日本語](scope_and_limits.ja.md)
 
-## scope: AMBER force fields only
+## Scope: AMBER force fields only
 
-This package targets the **AMBER force-field family** (`ff19SB` for protein,
-`GAFF2` / ABCG2 by default for ligand, `OPC` water) driven by `pmemd`, `sander`
-or OpenMM and analyzed with `MMPBSA.py`. GROMACS and CHARMM are intentionally not
-wrapped as alternative MD engines — MM/PBSA is canonically AMBER-native and
-adding an engine that needs its own inputs would double the template /
-restraint / topology surface for marginal gain. A system that another tool built
-in an AMBER force field is given as [`input.parm7`](imported_systems.md).
+This package targets the **AMBER force-field family** (`ff19SB` / `OPC` in water, `ff14SB` / `TIP3P` / `Lipid21` for planar membranes, and `GAFF2` / ABCG2 by default for ligands) driven by `pmemd`, `sander`, or OpenMM (aqueous systems only), with binding-energy analysis via `MMPBSA.py` for aqueous systems. GROMACS and CHARMM are not wrapped as MD engines. A system that another tool built in an AMBER force field can be supplied via `input.parm7` and `input.rst7` ([Systems built elsewhere](imported_systems.md)).
 
 RESP and AM1-BCC remain available when requested. Use GAFF2/RESP, or the
 documented GAFF/AM1-BCC combination with `forcefield.general: gaff`; keep
@@ -24,40 +18,40 @@ If you need a different stack:
 - **CHARMM36m force field** (for example for lipids or glycans that Lipid21 and GLYCAM lack) or
   **free-form OpenMM scripting**: use OpenMM directly.
   OpenMM reads AMBER `parm7` and CHARMM `psf` through the same API, so the
-  `a_top` stage output of this package is reusable as input. (`md.engine: openmm`
-  runs mdflow's own stages with OpenMM.)
+  output of `prepare` (`a_top/`) is reusable as input. (`md.engine: openmm`
+  runs mdflow's aqueous MD stages, `minimize` through `production`, with OpenMM.)
 - **GROMACS-driven MD with subsequent MM/PBSA**: use
   [`gmx_MMPBSA`](https://pypi.org/project/gmx-MMPBSA/), which is purpose-built
   for that pipeline.
 
-The `a_top` stage of this package (CIF/PDB → solvated, neutralized AMBER
-`parm7` + `rst7`) is the most reusable component if you only want our
-topology prep but a different MD engine downstream:
+The `prepare` stage writes `a_top/` (CIF/PDB → solvated, neutralized AMBER
+`parm7` + `rst7`) and is the most reusable component if you only want
+topology prep for a different MD engine downstream:
 
 ```bash
 mdflow run -c system.yaml --to prepare     # a_top/complex.parm7 + complex.rst7 only
-mdflow run -c system.yaml --to equilibrate # also repNN/c_eq/md9.rst7 (last eq stage)
+mdflow run -c system.yaml --to equilibrate # also repNN/c_eq/md9.rst7 (last equilibration segment)
 ```
 
 Both are plain AMBER files that any tool reading `parm7`/`rst7` takes as is.
 
-## empirical validation
+## Empirical validation
 
-The current enzyme evaluation uses three systems, three independent replicas
-per system, and 10 ns unrestrained production per replica. See
-[benchmark.md](../benchmark.md) for completed stages, models, tests and limits.
+The initial enzyme benchmark covers three systems, three independent replicas
+per system, and 10 ns unrestrained production per replica; see
+[benchmark.md](../benchmark.md) for completed stages, models, tests, and limits.
+For subsequent validation—including GROMACS-free preparation, restrained `pmemd` runs, Lipid21 membrane preparation routes and production runs, and OpenMM/cuPotential checks—see [validation.md](validation.md).
 The trypsin input carries six disulfide annotations, which `prepare` turns into
-S–S bonds (see known limits below). Validate the actual system, force-field
-combination and protocol used for scientific conclusions.
+S–S bonds (see [Known limits](#known-limits) below). Validate the actual system, force-field
+combination, and protocol used for scientific conclusions.
 
-## known limits
+## Known limits
 
 What can still stop or mislead a run, and what to do about it.
 
 - **The gate follows the output cadence.** The 50-frame check fails for `ntwx` above about 7000
   with the default ladder (5000 saves 80 frames). Short test runs set `md.gate.enabled: false`.
-- **The gate is judged again on every resume,** from `c_eq/md*.nc` and cpptraj; a run whose eq
-  trajectories were deleted stops there (disable the gate for that resume). The end
+- **The gate is judged again on every resume that reaches an enabled automatic gate,** using `c_eq/` outputs and cpptraj (checking `c_eq/md*.nc` for the frame count when `keep_trajectories: true`). With `keep_trajectories: false`, `equilibrate` deletes `c_eq/md*.nc` and the gate marks the frame-count check `SKIP` while still checking the remaining criteria (cpptraj is still needed for solute RMSD). Manually deleting `c_eq/md*.nc` while `keep_trajectories: true` causes the frame-count check to fail on resume. The end
   temperature is one sample, so a system of a few thousand atoms may fail it by chance; the
   solute RMSD limit (2 Å) compares the final equilibration structure with the minimized one.
 - **Changing only a restraint's `comment`** changes `disang.rst`, so finished stages refuse to resume.

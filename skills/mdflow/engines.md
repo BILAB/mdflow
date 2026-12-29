@@ -1,16 +1,16 @@
 # MD engines: AMBER, OpenMM, cuPotential
 
-Every stage renders one AMBER input (`<segment>.in`, plus `disang.rst` or
-`distN.rst`) and runs it with the engine chosen by `md.engine`. The stage order,
+Each MD stage (`minimize` through `production`) renders one AMBER input (`<segment>.in`, plus `disang.rst` or
+`distN.rst`) and runs it with the engine chosen by `md.engine` (`prepare` and `mmpbsa` always use AmberTools, and membrane systems refuse `md.engine: openmm`; see [membrane.md](membrane.md)). For supported systems, the stage order,
 defaults, restraint definitions, resume and provenance checks, NetCDF trajectories,
-the equilibration gate, analysis and reports are the same for every engine. Only
-the program that runs a segment changes.
+the equilibration gate, analysis, and reports are the same for every engine. Only
+the program that runs an MD segment changes.
 
 | `md.engine` | runs a segment with | typical use |
 | --- | --- | --- |
-| `pmemd` (default) | `pmemd.cuda_SPFP` / `pmemd.cuda`; `pmemd.MPI` for minimisation and with `MDFLOW_FORCE_CPU` | production runs; the reference implementation |
+| `pmemd` (default) | `pmemd.cuda_SPFP` / `pmemd.cuda`; `pmemd.MPI` for minimization, and for later segments when `MDFLOW_FORCE_CPU=1` with `MDFLOW_MPI_NP` set and both `pmemd.MPI` and `mpirun` on `PATH` (otherwise serial `pmemd`) | production runs; the reference implementation |
 | `sander` | AmberTools `sander` / `sander.MPI` | CPU tests, small systems |
-| `openmm` | `python -m mdflow.openmm_engine` (OpenMM ≥ 8.1) | GPUs without a pmemd licence or build; CPU/OpenCL; cuPotential |
+| `openmm` | `python -m mdflow.openmm_engine` (OpenMM ≥ 8.1; aqueous systems only) | GPUs without a pmemd license or build; CPU/OpenCL; cuPotential |
 
 ## OpenMM
 
@@ -45,7 +45,7 @@ pmemd or sander internals (such as `nscm` and `taup`) are accepted and ignored.
 | AMBER input | OpenMM |
 | --- | --- |
 | `imin=1`, `maxcyc`, `drms` | `LocalEnergyMinimizer` (L-BFGS), at most `maxcyc` iterations |
-| `ibelly=1`, `bellymask` | atoms outside the mask get mass 0 and stay fixed during minimisation |
+| `ibelly=1`, `bellymask` | atoms outside the mask get mass 0 and stay fixed during minimization |
 | `ntt=3`, `gamma_ln`, `temp0`, `ig` | `LangevinMiddleIntegrator`; `ig=-1` draws a seed and prints it as pmemd does |
 | `tempi` with `irest=0` | Maxwell–Boltzmann velocities at `tempi` |
 | `&wt type='TEMP0'` | linear temperature ramp between `istep1` and `istep2` (updated every ≤100 steps) |
@@ -55,7 +55,7 @@ pmemd or sander internals (such as `nscm` and `taup`) are accepted and ignored.
 | `ntr=1`, `restraintmask`, `restraint_wt`, `-ref` | `CustomExternalForce` `k·|x−x0|²` (AMBER form, no ½), minimum-image |
 | `nmropt=1`, `DISANG` `&rst` | `CustomBondForce` (2 atoms) / `CustomAngleForce` (3 atoms) with AMBER's flat-bottom, linear-tail shape |
 | `ntpr`, `ntwx`, `ntwr`, `iwrap`, `DUMPAVE` | pmemd-style `.out`, NetCDF trajectory, restart with time and velocities, restraint trace |
-| `ntxo` | restart format as in pmemd: NetCDF (`ntxo=2`, the default) or ASCII (`ntxo=1`, set by the minimisation templates) |
+| `ntxo` | restart format as in pmemd: NetCDF (`ntxo=2`, the default) or ASCII (`ntxo=1`, set by the minimization templates) |
 
 Differences to know:
 
@@ -63,13 +63,13 @@ Differences to know:
   tolerance; OpenMM's `ewald_error_tolerance` is a relative force error and also
   picks the mesh. `&ewald dsum_tol` is read and not used. The default 5e-4 is
   OpenMM's own default and the only value cuPotential accepts.
-- **Barostat.** OpenMM's Monte Carlo barostat scales molecule centres; positional
+- **Barostat.** OpenMM's Monte Carlo barostat scales molecule centers; positional
   restraint references are not scaled with the box.
 - **`PRESS` is printed as 0.0** in the `.out`; density and volume are real.
 - **Restraint traces** use the same three box vectors and periodic imaging
   as the restraint forces. They report distances in Å and angles in degrees.
   The first column is the step number.
-- **The minimiser** is L-BFGS rather than pmemd's steepest descent then
+- **The minimizer** is L-BFGS rather than pmemd's steepest descent then
   conjugate gradient (`ntmin=1`, `ncyc`), so `min_summary.json` reports the same
   fields from a different algorithm.
 - **ASCII restarts** (`ntxo=1`) cannot hold a coordinate below −1000 Å or from
@@ -105,17 +105,17 @@ integrator and the barostat as in plain OpenMM.
 Requirements stated by NVIDIA for 0.3.x (check the current documentation):
 
 - Linux x86-64, Python 3.12, OpenMM 8.4 with its CUDA platform; `pip install nv-openmm-plugin`.
-- GPU SM 7.5–12.0. **Driver R615 or newer for GeForce cards**; data-centre and
+- GPU SM 7.5–12.0. **Driver R615 or newer for GeForce cards**; data-center and
   professional cards may use older drivers through CUDA forward compatibility.
   In our tests GeForce cards also ran with drivers 595.84 and 610.57.04
   (`docs/validation.md`); check your own card before relying on it.
 - PME (or LJPME) with `ewald_error_tolerance` 5e-4 (mdflow refuses other values),
   `precision` single or mixed, and every box edge at least three cutoffs long,
   also after NPT contraction.
-- Early access: the API may change between releases. Read the licence in
+- Early access: the API may change between releases. Read the license in
   NVIDIA's repository before redistributing anything built with it.
 
-Minimisation (`imin=1`) always uses OpenMM's own nonbonded force: on strongly
+Minimization (`imin=1`) always uses OpenMM's own nonbonded force: on strongly
 clashing starting structures cuPotential's energy and forces disagree and L-BFGS
 stops early. cuPotential is used for every MD segment.
 

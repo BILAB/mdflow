@@ -1,6 +1,6 @@
 ---
 name: mdflow
-description: Prepare and run AMBER molecular dynamics for an enzyme–substrate complex, in water or in a lipid bilayer, analyze RMSD, RMSF, PCA, chemistry-specific NACs, and MM/PBSA, sample actual snapshots, and generate reproducible reports. Structure prediction and docking belong to pairzyme. Not for reaction barriers or enhanced-sampling free energies.
+description: Prepare and run AMBER molecular dynamics for an enzyme–substrate complex, in water or in a lipid bilayer, analyze RMSD, RMSF, PCA, chemistry-specific near-attack conformations (NACs), and MM/PBSA, extract saved trajectory frames as snapshots, and generate reproducible reports. Structure prediction and docking belong to pairzyme. Not for reaction barriers or enhanced-sampling free energies.
 ---
 
 # Enzyme–substrate MD, analysis, and reports
@@ -25,11 +25,11 @@ Do not substitute an inhibitor or product for the requested substrate.
   setup for organic substrates and optional RESP or AM1-BCC routes. Use
   [mdflow-parameters](../mdflow-parameters/SKILL.md) when
   additional parameterization is needed. Keep charges and bonded terms traceable
-  to one complete model. Before MD adoption, require RESP ESP-convergence checks
+  to one complete model. Before using newly prepared non-standard parameters in MD, require RESP ESP-convergence checks
   when that charge route is used and reference-profile validation of relevant
-  proper torsions for newly prepared non-standard molecules. Min/eq stability
+  proper torsions. Stability during minimization and equilibration
   does not replace parameter-accuracy validation; document any explicitly agreed
-  provisional exception for that case only.
+  provisional exception for the specific model and run.
 - Separate equilibration, restrained exploration, and unrestrained production.
   Choose reaction atoms and NAC criteria from the same chemistry, with citations
   and exact inequalities. NAC limits are classification criteria, not restraint
@@ -52,18 +52,24 @@ engine and its version. AmberTools prepares the topology. The repository README 
 
 ```bash
 mdflow init enzyme_case
+# Place the input structure in enzyme_case/ and edit enzyme_case/system.yaml
+# (input.pdb, md.engine, ligand parameters, and any restraints).
+
+# Local run
 mdflow run -c enzyme_case/system.yaml --to production
-mdflow submit -c enzyme_case/system.yaml --to production --dry-run
 mdflow gate -c enzyme_case/system.yaml
 mdflow status -c enzyme_case/system.yaml
+
+# Scheduler submission (inspect scripts before submitting without --dry-run)
+mdflow submit -c enzyme_case/system.yaml --to production --dry-run
 ```
 
-`submit --dry-run` writes job scripts. Inspect them before submission and keep
+`submit --dry-run` writes job scripts without submitting or running locally. Inspect them before submission and keep
 scheduler profiles outside the distribution. Each replica runs an independent
 minimization and equilibration from the shared topology. A restart file alone
 does not prove completion; use engine completion records and stage state.
 Re-running with identical inputs resumes at the first unfinished segment;
-`--force` overwrites the requested range, so preserve relevant results and
+`--force` redoes the requested range (archiving prior outputs for `prepare` and MD stages, and replacing prior `mmpbsa` outputs directly), so preserve relevant results and
 obtain authorization before replacing user data.
 
 The default restrained workflow is prepare → minimize → equilibrate → `rest_pr`
@@ -75,7 +81,7 @@ The equilibration gate does not establish NAC occupancy or convergence.
 ## Analysis, sampling, and reports
 
 Read [analysis.md](analysis.md) for the analysis YAML schema, common-reference imaging and
-fitting, PCA, optional measurements (hydrogen bonds, water, shape, secondary structure,
+fitting, root-mean-square deviation (RMSD), root-mean-square fluctuation (RMSF), principal component analysis (PCA), optional measurements (hydrogen bonds, water, shape, secondary structure,
 energy series), RMSD clustering, pooled NAC statistics, joint distributions,
 within-replica and across-replica errors, and native-frame sampling.
 Read [run_mmpbsa.md](run_mmpbsa.md) before choosing receptor/substrate/cofactor

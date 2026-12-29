@@ -2,24 +2,22 @@
 
 [English](README.md) | 日本語
 
-ユビキチン（PDB 1UBQ、76 残基、単鎖）を使い、
-`a_top → minimize → equilibrate → production` の一連の処理が手元の環境で
-最後まで動くことを確認します。
+単鎖のユビキチン（PDB 1UBQ、76 残基）を使い、`prepare` から `production` までの処理が手元の環境で完走することを確認するサンプルです。
 
 ## 実行
+
+先に [README のインストール手順](../../README.ja.md#1-インストール) を済ませ、`mdflow` 環境を有効化した状態でリポジトリのルートから実行します。
 
 ```bash
 cd examples/1ubq_protein
 mdflow run -c system.yaml --to production
 ```
 
-この例では `conda-env.yml` で導入する CPU 版 sander を使います。CPU 2 スレッドを割り当てたテスト環境では、インストール確認に約 25 秒かかりました（sander は直列版）。
+このサンプルは `conda-env.yml` で導入する CPU 版 `sander` を用い、1 レプリカ・平衡化 gate 無効で短時間に実行します（直列 `sander`・CPU 2 スレッドで約 25 秒）。
 
-## mmpbsa の段がない理由
+## `mmpbsa` ステージを省く理由
 
-1UBQ には第 2 の鎖もリガンドもないため、`mdflow mmpbsa` は
-`pdb.derive_mmpbsa_masks` から `Cannot derive ligand mask` を送出します。
-タンパク質–リガンド系の MMPBSA の実例は [`../trypsin_benzamidine/`](../trypsin_benzamidine/README.ja.md) を参照してください。
+1UBQ はタンパク質単体でリガンドを含まないため、MM/PBSA の対象になりません。タンパク質–リガンド系の MM/PBSA を含む実例は [`../trypsin_benzamidine/README.ja.md`](../trypsin_benzamidine/README.ja.md) を参照してください。
 
 ## 出典
 

@@ -7,19 +7,21 @@ They are not a definition of reactivity, and the published near-attack-conformat
 system at.
 
 - The restrained stages (`rest_pr`, `pre_pr`) generate candidate structures. The fraction of
-  restrained frames that satisfy a criterion is a biased diagnostic, never a NAC fraction.
+  restrained frames that satisfy a criterion is a biased diagnostic of occupancy under restraints, not an unrestrained NAC fraction.
 - NAC fractions come from the **unrestrained** production stage, counting frames that satisfy
   all conditions (distance **and** angle) at the same time, with the autocorrelation of the
-  indicator in the error estimate. Zero frames means "not observed", not probability zero.
+  indicator in the error estimate. Zero qualifying frames in a nonempty unrestrained trajectory means "not observed", not probability zero.
 - A flat-bottom wall has no force inside its window, so inside the window the relative
   probabilities are those of the unrestrained system; the wall changes how often the
-  system is in the window and the dynamics. A wall placed at a classification cut-off is a
+  system is in the window and the dynamics. A wall placed at a classification cutoff is a
   defensible way to prepare starting structures; it is an operational choice, not an
   optimum, and the literature does not calibrate the force constants.
 - Different atoms and species have different criteria. Do not carry a threshold from one
   element pair or electrophile to another.
 
 ## Recipes
+
+Abbreviations: `Nu` = nucleophile, `LG` = leaving group, `D` = donor, `A` = acceptor.
 
 | reaction | restrain | leave free (measure afterwards) |
 |---|---|---|
@@ -29,7 +31,7 @@ system at.
 | hydride transfer | donor···acceptor heavy-atom distance and the H···C distance | the C–H···C angle |
 | concerted pericyclic Claisen (chorismate mutase) | forming C–C distance only | the orbital angles of the full published NAC, ring folding (chair/boat) |
 | attack on an aromatic ring (Friedel–Crafts-type prenylation) | distance to the **attacked carbon** (not the ring centroid) and, where used, the angle between the attack vector and the ring normal | the leaving-group angle, allyl dihedrals |
-| decarboxylation | forming distance if a new bond is made; the perpendicular alignment of the scissile bond with the π system is measured as a dihedral | an "anti" CO₂ orientation (unverified) |
+| decarboxylation | forming distance if a new bond is made | perpendicular alignment of the scissile bond with the π system (measure as a dihedral); an "anti" CO₂ orientation (unverified) |
 
 Examples of published classification criteria, each the criterion of its own system and
 not a default: in acetylated PksD, the same candidate water must satisfy
@@ -52,23 +54,23 @@ small-molecule value can exclude geometries that enzymes actually adopt.
 ## Why the proton and the heavy atoms are treated differently
 
 A proton is a bonded particle with a short bond; its "NAC" is essentially a hydrogen bond
-plus a donor–acceptor distance, and classical MD cannot represent proton delocalisation or
-tunnelling. Heavy-atom transfers (C, N, O, P, S) make a bond between atoms of van der Waals
+plus a donor–acceptor distance, and classical MD cannot represent proton delocalization or
+tunneling. Heavy-atom transfers (C, N, O, P, S) make a bond between atoms of van der Waals
 size, so a contact-distance scale (the sum of van der Waals radii: C···C 3.4, C···O 3.2,
 C···N 3.25, O···P 3.3 Å; Bondi 1964, Mantina 2009) and a directional criterion apply. Those sums
-are reference scales, not NAC cut-offs.
+are reference scales, not NAC cutoffs.
 
 ## Aromatic rings and stacking
 
-Describe a ring contact by the distance to the ring centre, the height above the ring plane,
-the lateral offset and the angle between planes; interaction-detection tools (PLIP, ProLIF,
-Arpeggio, BINANA) use different cut-offs, and these are classification rules, not energy
+Describe a ring contact by the distance to the ring center, the height above the ring plane,
+the lateral offset, and the angle between planes; interaction-detection tools (PLIP, ProLIF,
+Arpeggio, BINANA) use different cutoffs, and these are classification rules, not energy
 boundaries. For a reaction at a ring atom, use that atom, not the centroid.
 
-AMBER notes: a distance to a ring centre is a restraint on two atom groups (negative `iat`
-with `igr` lists; the point is the mass-weighted centre, which differs slightly from the
+AMBER notes: a distance to a ring center is a restraint on two atom groups (negative `iat`
+with `igr` lists; the point is the mass-weighted center, which differs slightly from the
 arithmetic centroid). `sander` also documents plane–point and plane–plane restraints, but
-their vector starts at the centre of the plane atoms, not at the attacked atom, so they do
+their vector starts at the center of the plane atoms, not at the attacked atom, so they do
 not reproduce an "attack vector against the ring normal" angle, and support in `pmemd.cuda`
 should be tested before use. A torsion window that crosses ±180° must be written as one
 contiguous range of angles; angles and torsions are undefined for collinear atoms, so keep

@@ -2,52 +2,48 @@
 
 English | [日本語](README.ja.md)
 
-A standard small-molecule MMPBSA benchmark: bovine β-trypsin (223 residues)
-bound to benzamidine (BEN, a +1 amidinium inhibitor).
+A standard small-molecule MM/PBSA benchmark: bovine β-trypsin (223 residues) bound to benzamidine (BEN, a +1 amidinium inhibitor).
 
-The protein has six disulfide bonds. `prepare` reads the six `disulf`
-annotations, renames those Cys to `CYX`, bonds each pair in tleap and stops
-unless the final topology has six S–S bonds of at most 2.5 Å. Keep the
-annotations: without them the Cys stay free.
+The protein has six disulfide bonds. `prepare` reads the six `disulf` annotations, renames those Cys residues to `CYX`, bonds each pair in `tleap`, and stops unless the final topology contains six S–S bonds of at most 2.5 Å. Keep the annotations: without them `prepare` cannot bond those pairs and stops on undeclared SG pairs closer than 2.5 Å.
 
 ## Files
 
 | File | Source | Notes |
 | --- | --- | --- |
-| `complex.cif` | RCSB PDB 3PTB | raw deposit, all entities in auth chain A |
-| `prepare_input.py` | this repo | gemmi script: split protein + BEN into chain A / B, drop Ca²⁺ + waters |
-| `complex_2chain.cif` | `prepare_input.py` output | protein in chain A, BEN in chain B; the input of `system.yaml` |
-| `prepare_ligand.sh` | this repo | antechamber + parmchk2: BEN.pdb → BEN.prep + frcmod.BEN (GAFF2 + ABCG2, charge +1) |
-| `system.yaml` | this repo | mdflow config |
+| `complex.cif` | RCSB PDB 3PTB | Raw deposit, all entities in auth chain A |
+| `prepare_input.py` | This repo | `gemmi` script splitting protein and BEN into chains A / B and dropping Ca²⁺ and waters |
+| `complex_2chain.cif` | `prepare_input.py` output | Protein in chain A, BEN in chain B; the input of `system.yaml` |
+| `prepare_ligand.sh` | This repo | `antechamber` + `parmchk2`: `BEN.pdb` → `BEN.prep` + `frcmod.BEN` (GAFF2 + ABCG2, charge +1; absorbs serialization rounding into the atom with the largest absolute partial charge to preserve exact +1 total charge) |
+| `system.yaml` | This repo | `mdflow` configuration |
 
 ## Run
 
+Prerequisites: an active `mdflow` environment (with `antechamber` supporting `-c abcg2` and `parmchk2`) and a separate `pmemd` installation (`pmemd.MPI` + `mpirun` for minimization, `pmemd.cuda_SPFP` or `pmemd.cuda` for MD; see [Engines and AMBER builds](../../docs/engines.md)). For a CPU-only installation check without `pmemd`, use [`../1ubq_protein/README.md`](../1ubq_protein/README.md).
+
+From the repository root:
+
 ```bash
-# 0. activate the mdflow conda env (parmed/gemmi/biopython etc.)
 conda activate mdflow
+cd examples/trypsin_benzamidine
 
 # 1. split BEN out of chain A
 python prepare_input.py
 
-# 2. parameterize BEN (requires AmberTools — antechamber, parmchk2)
-source /path/to/ambertools/amber.sh
+# 2. parameterize BEN (source a separate AmberTools amber.sh only if not using conda-forge AmberTools)
 bash prepare_ligand.sh
 
-# 3. prepare, then check the six S-S bonds in prepare_summary.json ("disulfides": 6)
+# 3. prepare, check "disulfides": 6 in a_top/prepare_summary.json, then run MD + MM/PBSA
 mdflow run -c system.yaml --to prepare
 mdflow run -c system.yaml
 ```
 
-The bundled 3 ns/60-frame settings are a short check of the whole pipeline,
-not a converged binding-energy calculation.
+The bundled 3 ns / 60-frame settings check the pipeline end-to-end and are not a converged binding-energy calculation.
 
-## Contents of the configuration
+## Configuration summary
 
-- Custom ligand inputs: tleap loads `BEN.prep` + `frcmod.BEN` after the
-  standard ff19SB / OPC / GAFF2 force fields; `prepare` then solvates the
-  2-chain complex in OPC water with 0.15 M NaCl.
-- GAFF2 + ABCG2 default; RESP and AM1-BCC alternatives: see `skills/mdflow/forcefield_setup.md` §A–B
-- MMPBSA partition: `receptor_chains: [A]` + `ligand_chains: [B]`.
+- Custom ligand inputs: `tleap` loads `BEN.prep` and `frcmod.BEN` after the standard `ff19SB` / `OPC` / `GAFF2` force fields; `prepare` then solvates the two-chain complex in OPC water with 0.15 M NaCl.
+- GAFF2 + ABCG2 is the default ligand route; RESP and AM1-BCC alternatives are in [`skills/mdflow/forcefield_setup.md`](../../skills/mdflow/forcefield_setup.md).
+- MM/PBSA partition: `receptor_chains: [A]` and `ligand_chains: [B]`.
 
 ## Source
 

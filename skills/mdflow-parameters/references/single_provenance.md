@@ -2,7 +2,7 @@
 
 A published set is usable only if it defines **every atom type your molecule
 needs**. Check that by reading the frcmod's type list, not by running tleap and
-seeing no error — tleap fills gaps from parm10 generics silently.
+seeing no error — tleap fills gaps from parm10 generics silently. Passing this type check does not by itself validate the model: all bonded and nonbonded interactions for the intended chemical state must also be verified in the assembled model.
 
 ## Worked failure: a deprotonated polyphosphate set used for a protonated species
 
@@ -13,7 +13,7 @@ It is a **deprotonated** polyphosphate set and contains no `OH` at all. Building
 γ-protonated HATP³⁻ on it left `OH-P`, `OH-P-OS`, `P-OH-HO` and the `HO-OH-P-O`
 torsion to parm10: the torsion came out at **0.25 kcal/mol**, and since an `HO`
 hydrogen has no vdW radius its 1-4 Coulomb to a −0.859 oxygen has no floor. The
-minimisation drove the proton into the oxygen the moment pmemd switched to conjugate
+minimization drove the proton into the oxygen the moment pmemd switched to conjugate
 gradient (GMAX 1.0e4, then 3.3e8). Patching only the missing terms from a second
 source was rejected in that case because compatibility of the assembled model
 had not been established.
@@ -22,12 +22,13 @@ had not been established.
 
 **Check GAFF2 coverage first.** GAFF2 + ABCG2 is the default assembled model;
 RESP is available when requested. Record each component's origin and validate
-their combination:
+their combination (set `charge` to the declared integer net charge first):
 
 ```bash
-antechamber -i LIG.mol2 -fi mol2 -o LIG_gaff2.mol2 -fo mol2 -at gaff2 -nc <Q> -dr no
+charge=0   # replace with the declared integer net charge
+antechamber -i LIG.mol2 -fi mol2 -o LIG_gaff2.mol2 -fo mol2 -at gaff2 -nc "$charge" -dr no
 parmchk2 -i LIG_gaff2.mol2 -f mol2 -o LIG.frcmod -s gaff2
-grep -ci ATTN LIG.frcmod          # 0 = every term exists
+grep -ci ATTN LIG.frcmod          # 0 = no ATTN markers (still review analogy penalties below)
 grep -o "penalty score=[ ]*[0-9.]*" LIG.frcmod | sed 's/.*=//' | sort -rn | head
 ```
 
@@ -37,7 +38,7 @@ types the two states symmetrically (`o` for the deprotonated terminal oxygens, `
 
 Those zero scores describe that example, not a universal acceptance rule.
 Review each nonzero analogy by its interaction type and mapped atoms. For a
-generic planarity improper, record the central atom, its three neighbours and
+generic planarity improper, record the central atom, its three neighbors, and
 the central atom's distance from their plane across the selected conformers.
 Keep the native GAFF2 parameters and the review together. Do not treat an
 improper's analogy score as a geometric error or use one score cutoff for all
@@ -47,7 +48,7 @@ torsions still require a decision before adoption.
 
 **Derive instead only when GAFF2 is measurably wrong on the coordinate that
 matters, and show the measurement.** A worked case: for a diphosphate whose
-reaction forms a bond two atoms from the phosphorus, GAFF2's P-centred angles
+reaction forms a bond two atoms from the phosphorus, GAFF2's P-centered angles
 missed a UMA-s-1.2/ALPB reference by **6.3° mean / 10.8° max**, and its `p5-os-p5`
 bridge angle is 125.52° where the reference-fitted value is 150.00° — enough to
 change how a triphosphate extends. That justified moving off GAFF2 for that
@@ -67,15 +68,15 @@ your input uses primes, preserving types and parameters. In a `.prep`, `*` is al
 
 ## Detecting a fabricated set
 
-A parameter file can look complete and be arithmetic, not chemistry. Two checks
+A parameter file can look complete while showing signs of truncation or uniform renormalization. Two diagnostic checks
 that caught a real case:
 
 - **Uniform charge shift.** Compare against the parent molecule atom by atom. If
-  every shared atom differs by the *same* value, the set was made by deleting atoms
-  and smearing the charge deficit over the remainder. Confirm by arithmetic:
-  (target charge − sum of remaining parent charges) / n_atoms should reproduce the
+  every shared atom differs by the *same* value, suspect that atoms were deleted
+  and the charge deficit smeared over the remainder. Test that hypothesis by arithmetic:
+  `(target charge − sum of remaining parent charges) / n_atoms` should reproduce the
   shift exactly.
 - **Broken symmetry.** Chemically equivalent atoms must carry equal charges. A
-  terminal phosphate's three oxygens at −0.9046 / −0.9046 / −0.5474 is a truncation
-  artifact: the odd one kept its bridging-ester charge after the neighbour was
+  terminal phosphate's three oxygens at −0.9046 / −0.9046 / −0.5474 suggests a truncation
+  artifact: the odd one kept its bridging-ester charge after the neighbor was
   deleted. Its atom type may have been corrected while its charge was not.

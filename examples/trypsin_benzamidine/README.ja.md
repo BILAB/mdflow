@@ -2,52 +2,48 @@
 
 [English](README.md) | 日本語
 
-低分子の MMPBSA の標準的なベンチマークです。ウシ β-トリプシン（223 残基）に
-ベンズアミジン（BEN、+1 のアミジニウム型の阻害剤）が結合しています。
+低分子 MM/PBSA の標準ベンチマークとして、ウシ β-トリプシン（223 残基）とベンズアミジン（BEN、電荷 +1 のアミジニウム阻害剤）の複合体を扱うサンプルです。
 
-このタンパク質には 6 本のジスルフィド結合があります。`prepare` は 6 つの `disulf`
-の注記を読み、それらの Cys を `CYX` に改名して、tleap で各組を結合します。最終的な
-トポロジーに 2.5 Å 以下の S–S 結合が 6 本そろっていなければ停止します。注記は
-残してください。注記がなければ Cys は遊離のままです。
+このタンパク質には 6 本のジスルフィド結合があります。`prepare` は 6 件の `disulf` 注記を読み、対象の Cys を `CYX` へ改名して `tleap` で各組を結合します。最終トポロジーに 2.5 Å 以下の S–S 結合が 6 本そろわない場合は停止します。注記は残してください。注記を外すと結合されず、2.5 Å 未満の未宣言 SG 原子ペアで `prepare` が停止します。
 
 ## ファイル
 
 | ファイル | 出典 | 備考 |
 | --- | --- | --- |
-| `complex.cif` | RCSB PDB 3PTB | 登録されたままのデータ。すべての entity が auth chain A にある |
-| `prepare_input.py` | 本 repo | gemmi のスクリプト：タンパク質と BEN を chain A / B に分け、Ca²⁺ と水を除く |
-| `complex_2chain.cif` | `prepare_input.py` の出力 | タンパク質が chain A、BEN が chain B。`system.yaml` の入力 |
-| `prepare_ligand.sh` | 本 repo | antechamber + parmchk2：BEN.pdb → BEN.prep + frcmod.BEN（GAFF2 + ABCG2、電荷 +1） |
-| `system.yaml` | 本 repo | mdflow の設定 |
+| `complex.cif` | RCSB PDB 3PTB | 登録構造。全分子が auth chain A に含まれる |
+| `prepare_input.py` | 本リポジトリ | `gemmi` によりタンパク質と BEN を鎖 A / B に分割し、Ca²⁺ と水を除去 |
+| `complex_2chain.cif` | `prepare_input.py` の出力 | タンパク質が鎖 A、BEN が鎖 B。`system.yaml` の入力 |
+| `prepare_ligand.sh` | 本リポジトリ | `antechamber` + `parmchk2`：`BEN.pdb` → `BEN.prep` + `frcmod.BEN`（GAFF2 + ABCG2、電荷 +1。書き出し時の丸め誤差のみ部分電荷の絶対値が最大の原子で調整し総電荷 +1 を保持） |
+| `system.yaml` | 本リポジトリ | `mdflow` 設定ファイル |
 
 ## 実行
 
-```bash
-# 0. activate the mdflow conda env (parmed/gemmi/biopython etc.)
-conda activate mdflow
+前提：有効化した `mdflow` 環境（`-c abcg2` 対応の `antechamber` と `parmchk2` を含む）と、別途導入した `pmemd`（最小化に `pmemd.MPI` + `mpirun`、MD に `pmemd.cuda_SPFP` または `pmemd.cuda`。[エンジンと AMBER のビルド](../../docs/engines.ja.md) を参照）。`pmemd` なしの CPU 動作確認には [`../1ubq_protein/README.ja.md`](../1ubq_protein/README.ja.md) を使ってください。
 
-# 1. split BEN out of chain A
+リポジトリのルートから実行します。
+
+```bash
+conda activate mdflow
+cd examples/trypsin_benzamidine
+
+# 1. 鎖 A から BEN を分離
 python prepare_input.py
 
-# 2. parameterize BEN (requires AmberTools — antechamber, parmchk2)
-source /path/to/ambertools/amber.sh
+# 2. BEN をパラメータ化（conda-forge 以外の AmberTools を使う場合のみ amber.sh を読み込む）
 bash prepare_ligand.sh
 
-# 3. prepare, then check the six S-S bonds in prepare_summary.json ("disulfides": 6)
+# 3. prepare を実行し a_top/prepare_summary.json の "disulfides": 6 を確認後、MD と MM/PBSA を実行
 mdflow run -c system.yaml --to prepare
 mdflow run -c system.yaml
 ```
 
-同梱の 3 ns/60 フレームの設定は、パイプライン全体を短く確認するためのもので、
-収束した結合エネルギーを求めるためのものではありません。
+同梱の 3 ns・60 フレーム設定はパイプライン全体の動作確認用であり、収束した結合エネルギーを求める設定ではありません。
 
 ## 設定の内容
 
-- 独自のリガンド入力：tleap は標準の ff19SB / OPC / GAFF2 力場の後に
-  `BEN.prep` + `frcmod.BEN` を読み込みます。続いて `prepare` が、2 鎖の複合体を
-  0.15 M NaCl を含む OPC 水で溶媒和します。
-- 既定は GAFF2 + ABCG2、代替は RESP と AM1-BCC：`skills/mdflow/forcefield_setup.md` §A–B を参照
-- MMPBSA の受容体とリガンドの分割：`receptor_chains: [A]` + `ligand_chains: [B]`。
+- 独自リガンド入力：`tleap` が標準の `ff19SB` / `OPC` / `GAFF2` の後に `BEN.prep` と `frcmod.BEN` を読み込み、`prepare` が 2 鎖複合体を 0.15 M NaCl の OPC 水で溶媒和します。
+- リガンドは GAFF2 + ABCG2 が既定です。RESP と AM1-BCC の手順は [`skills/mdflow/forcefield_setup.md`](../../skills/mdflow/forcefield_setup.md) を参照してください。
+- MM/PBSA の分割：`receptor_chains: [A]` と `ligand_chains: [B]`。
 
 ## 出典
 

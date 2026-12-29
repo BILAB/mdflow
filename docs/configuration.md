@@ -3,13 +3,15 @@
 English | [日本語](configuration.ja.md)
 
 `system.yaml` holds the settings of the MD and of MM/PBSA. `mdflow init NAME`
-writes a starter file to `NAME/system.yaml`.
+writes a starter file for an aqueous system to `NAME/system.yaml` (pass `--with-cofactor` to include a placeholder cofactor entry; it does not generate parameter files). For membrane systems, write a new `system.yaml` without `solvent.buffer_A` ([Membrane proteins](membrane.md)).
 
 Write booleans as `true` or `false` without quotes. Integer fields such as
 `replicas` require whole numbers. Number fields also accept integers.
 Write each key once per mapping.
 
-## minimal system.yaml
+## Two-chain protein–ligand example (`system.yaml`)
+
+For aqueous MD only (`--to production`) using default force-field and local settings, `input: { pdb: complex.cif }` alone is sufficient. A two-chain complex with MM/PBSA looks like this:
 
 ```yaml
 input: { pdb: complex.cif }
@@ -17,36 +19,35 @@ forcefield: { protein: ff19SB, water: opc, general: gaff2 }
 mmpbsa:
   receptor_chains: [A]
   ligand_chains: [B]
-  method: gb             # or pb (Poisson-Boltzmann; settings under mmpbsa.pb)
+  method: gb             # generalized Born, or pb (Poisson-Boltzmann; settings under mmpbsa.pb)
 hpc: { site: local }     # or pbs / torque / slurm / uge / path to your own profile YAML
 ```
 
 If the ligand has the chain ID of the protein, as in most deposited structures,
 give `ligand_mask` in place of the chains: `mmpbsa: { ligand_mask: ":LIG" }`
-selects the ligand by its residue name, and everything else is the receptor.
+is evaluated against the solvated topology and treats all remaining non-ligand residues after `strip_mask` removal as the receptor. `mmpbsa.ligand_mask` cannot be combined with `receptor_chains`, `ligand_chains`, or `receptor_extra`.
 For mmCIF input, use the full chain IDs in `receptor_chains` and `ligand_chains`.
 Without any of these keys, the second chain is the ligand. mdflow stops if another molecule could be meant: in a dimer
 of equal chains, or if the second chain is a peptide or a nucleic acid and the complex holds a small molecule.
 
 Two settings follow others if you leave them out: `mmpbsa.radii` follows `mmpbsa.igb` (`mbondi3` for 8, `mbondi2` for 2
-and 5, `mbondi` for 1, `bondi` for 7), and `mmpbsa.saltcon` follows `solvent.ion_concentration`.
+and 5, `mbondi` for 1, `bondi` for 7; `igb: 66` is accepted without an automatic radii default, and PB uses `mmpbsa.pb.radii`), and `mmpbsa.saltcon` follows `solvent.ion_concentration`.
 
-## water models other than OPC
+## Water models other than OPC
 
-A `forcefield.water` other than `opc` also needs `water_box`, `water_frcmod`, and
+For aqueous builds, a `forcefield.water` other than `opc` also needs `water_box`, `water_frcmod`, and
 `ions_frcmod` (TIP3P: `TIP3PBOX`, `frcmod.tip3p`, `frcmod.ionsjc_tip3p`); mdflow stops at
-load time otherwise, since the box and the ion parameters would still be OPC's.
+load time otherwise, since the box and the ion parameters would still be OPC's (for membrane builds with `forcefield.water` omitted or `tip3p`, unset protein and water force-field entries default to `ff14SB` and `TIP3P`; see [Membrane proteins](membrane.md)).
 `prepare` shrinks the box of `solvateBox` to the atoms and removes the water that then
 overlaps across the faces, so that the first NPT run starts near 0.9 g/cm³. The number of
 salt pairs follows from the number of water molecules, not from the volume, which shrinks during
-the equilibration: `ion_concentration: 0.15` is one pair for 369 water molecules. Counter-ions
-of the net charge are added to these pairs.
+the equilibration: `ion_concentration: 0.15` is one pair for 369 water molecules. mdflow adds counterions to neutralize the solute, then adds the calculated number of salt pairs.
 
-## solute structure in `input.pdb`
+## Solute structure in `input.pdb`
 
 `prepare` copies `input.pdb` to `a_top/complex.cif`, and the `equilibrate` stage
 sizes its positional-restraint mask from that file as
-`:1-{n_solute_residues} & !@H=`. The count comes from
+`:1-{n_solute_residues} & !@H=` (overridable via `md.equilibrate.restraint_mask_template`). The count comes from
 `pdb.solute_residue_count()`, which skips water and the salt ions (`Na+`, `Cl-`,
 `K+`; the residue names are in `defaults.py`), so crystal waters carried in the
 input do **not** end up restrained, while other ions such as Mg²⁺ count as
@@ -59,14 +60,14 @@ For mmCIF input, `a_top/residue_map.json` maps each original solute chain,
 residue number and insertion code to its LEaP and final topology indices.
 
 Check it once per system — the stage prints the mask it derived, `c_eq/md1.in`
-records what was used, and the equilibration gate compares the two:
+records the mask written for the first equilibration segment, and the equilibration gate compares `c_eq/md1.in` against the expected mask:
 
 ```console
 $ grep restraintmask rep01/c_eq/md1.in
   ntr=1, restraintmask=':1-234 & !@H=', restraint_wt=10.0,
 ```
 
-## restraints: two atoms give a distance, three give an angle
+## Restraints: two atoms give a distance, three give an angle
 
 ```yaml
 restraints:
@@ -87,8 +88,8 @@ restraints:
       comment: Buergi-Dunitz window
 ```
 
-A distance may leave out any number: the defaults are `r1: 0`, `r2: 0.5`, `r3: 3.2` and `k: 2`, and `r4` is 8 Å, or
-`r3` + 3 Å if `r3` is above 5 Å. An angle needs `r2`, `r3` and `k`. mdflow stops if the numbers are not in order or leave
+For a distance restraint, the numeric fields `r1`, `r2`, `r3`, `r4`, and `k` are optional: the defaults are `r1: 0`, `r2: 0.5`, `r3: 3.2`, and `k: 2`, and `r4` is 8 Å, or
+`r3` + 3 Å if `r3` is above 5 Å. An angle needs `r2`, `r3`, and `k`. mdflow stops if the numbers are not in order or leave
 no force outside the window.
 
 Both forms go into the same `disang.rst` and are applied by `minimize`,
@@ -108,15 +109,15 @@ an escape route — holding the angle at 75° and letting r grow to 3.83 Å
 satisfies the 1–3 floor equally well — so tightening the surrogate drives the
 *distance* out instead of fixing the angle.
 
-## equilibration options worth knowing
+## Equilibration options worth knowing
 
 | key (under `md.equilibrate`) | default | reason to change it |
 |---|---|---|
-| `keep_trajectories` | `true` | `false` deletes `c_eq/md*.nc` after the stage. Keep them to inspect the equilibration or to re-measure a restrained coordinate afterwards. |
+| `keep_trajectories` | `true` | `false` deletes `c_eq/md*.nc` after the stage and causes the equilibration gate to mark the frame-count check `SKIP` (other criteria still run). Manually deleting `c_eq/md*.nc` while `keep_trajectories: true` causes the frame-count check to fail on resume. Keep `true` to inspect the equilibration or to re-measure a restrained coordinate afterwards. |
 | `ntwx` | 5000 | 10 ps/frame, about 100 frames over the default 1 ns equilibration. |
 | `dumpfreq` | `ntwx` | Steps between restraint-trace records (`<segment>_dist.dat`). AMBER writes the `DUMPAVE` file **only** when a `DUMPFREQ` weight change is present, so this is what makes the restraint trace exist. |
 
-## defaults
+## Defaults
 
 Numerical MD and MM/PBSA defaults live in `src/mdflow/defaults.py`. Override them
 in `system.yaml`; never hand-edit a rendered `.in` file. Analysis windows, block

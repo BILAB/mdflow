@@ -85,8 +85,8 @@ An equilibration of about 50 ns is recommended
 - The equilibration gate records the area of the box in the plane of the membrane, the distance between the
   phosphorus planes, and the number of water molecules in the middle 20 Å of the bilayer. It sets no bound on them, because
   they depend on the composition and on the protein.
-- `mdflow membrane -c system.yaml` writes these values for every saved frame to `repNN/membrane.tsv`. Start the
-  analysis of the production where the area no longer drifts.
+- `mdflow membrane -c system.yaml` writes these values for every saved frame to `repNN/membrane.tsv`. For the
+  analysis, use the production frames after the area stops drifting.
 
 ## a bilayer built elsewhere
 

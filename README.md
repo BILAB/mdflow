@@ -84,6 +84,7 @@ The [`examples/`](examples/) directory holds an install-verification system
 | `prepare`, `minimize`, `equilibrate`, `rest_pr`, `pre_pr`, `production`, `mmpbsa` | run one stage |
 | `status` | show, per replica, which stages finished or were skipped |
 | `gate` | check finished equilibrations against the gate |
+| `membrane` | write bilayer area, thickness and core water per frame to `repNN/membrane.tsv` |
 | `submit` | write one job script per replica and submit it |
 | `analyze`, `sample`, `report` | analyze trajectories, select native frames, write the report |
 

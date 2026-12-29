@@ -94,6 +94,7 @@ def _default_config() -> Dict[str, Any]:
         "replicas": defaults.DEFAULT_REPLICAS,
         "forcefield": copy.deepcopy(defaults.DEFAULT_FORCEFIELD),
         "solvent": copy.deepcopy(defaults.DEFAULT_SOLVENT),
+        "membrane": copy.deepcopy(defaults.DEFAULT_MEMBRANE),
         "md": {
             "seed": None,               # base for fixed per-segment pmemd seeds (mdstage.segment_seed)
             "engine": "pmemd",          # pmemd | sander (AmberTools, CPU) | openmm (only when chosen)
@@ -126,6 +127,7 @@ _FIELD_TYPES = {
     },
     "forcefield": {"custom_prep": list[str], "custom_frcmod": list[str],
                    "extra_atom_types": list[str]},
+    "membrane": {"lipids": dict[str, int | float | dict] | None},
     "md": {
         "seed": int | None,
         "openmm": {"device_index": int | str | None},
@@ -403,6 +405,8 @@ def load_config(path: str | Path) -> Dict[str, Any]:
     if cfg["replicas"] < 1:
         raise ValueError(f"{path}: replicas must be a positive integer")
     _check_input(cfg, user_cfg, path)
+    from .membrane import apply_settings
+    apply_settings(cfg, user_cfg, path)
     from .restraints import resolve_window
     cfg["restraints"]["distance"] = [resolve_window(r, f"{path}: restraints.distance[{i}]")
                                      for i, r in enumerate(cfg["restraints"]["distance"] or [])]
@@ -435,7 +439,8 @@ def load_config(path: str | Path) -> Dict[str, Any]:
                          f"ewald_error_tolerance 0.0005")
     ff, written = cfg["forcefield"], user_cfg.get("forcefield") or {}
     if ff["water"] != defaults.DEFAULT_FORCEFIELD["water"]:
-        unset = [k for k in ("water_box", "water_frcmod", "ions_frcmod") if k not in written]
+        unset = [k for k in ("water_box", "water_frcmod", "ions_frcmod")
+                 if k not in written and ff[k] == defaults.DEFAULT_FORCEFIELD[k]]
         if unset:
             raise ValueError(
                 f"{path}: forcefield.water is {ff['water']!r}, but {', '.join(unset)} still name the "

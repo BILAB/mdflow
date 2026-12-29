@@ -1,6 +1,9 @@
 source leaprc.protein.{{ ff_protein }}
 source leaprc.water.{{ ff_water }}
 source leaprc.{{ ff_general }}
+{% if membrane is defined -%}
+source leaprc.lipid21
+{% endif -%}
 
 loadAmberParams {{ water_frcmod }}
 loadAmberParams {{ ions_frcmod }}

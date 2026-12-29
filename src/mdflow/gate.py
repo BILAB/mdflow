@@ -17,6 +17,7 @@ from typing import Dict, List
 from . import pdb as pdblib
 from .analysis import AnalysisError, _table, atom_indices, atom_mask, load_topology, run_cpptraj
 from .completion import eq_stems
+from .membrane import Bilayer, has_membrane
 
 _NSTEP = re.compile(r"NSTEP\s*=\s*\d+\s+TIME\(PS\)\s*=\s*\S+\s+TEMP\(K\)\s*=\s*(\S+)")
 
@@ -103,6 +104,16 @@ def nc_frames(paths: List[Path]) -> int:
     return sum(int(NetCDFTraj.open_old(str(p)).frame) for p in paths if p.is_file())
 
 
+def _membrane(parm: Path, rst: Path) -> Dict:
+    from .topology import _read_restart
+    if not rst.is_file():
+        return {"note": f"{rst.name} is missing"}
+    top, state = load_topology(parm), _read_restart(rst)
+    found = Bilayer.of(top).measure(state.coordinates, state.box)
+    return {**found, "note": f"area {found['area_A2']} A^2, {found['upper']} + {found['lower']} phospholipids, "
+                             f"P-P distance {found['thickness_A']} A, {found['core_water']} water in the core"}
+
+
 def _verdict(passed: bool | None) -> str:
     return "SKIP" if passed is None else ("PASS" if passed else "FAIL")
 
@@ -166,6 +177,10 @@ def run_gate(cfg: Dict, rundir: Path, a_top: Path, reference: Path | None = None
         res["frames"] = {"value": n, "min": g["min_frames"], "pass": n >= g["min_frames"]}
     else:
         res["frames"] = {"pass": None, "note": "keep_trajectories is false"}
+
+    if has_membrane(cfg):
+        # recorded for the reader: no published bound fits every composition and protein
+        res["membrane"] = {"pass": None, **_membrane(a_top / "complex.parm7", c_eq / f"{stems[-1]}.rst7")}
 
     passed = all(v["pass"] is not False for v in res.values())
     report = {"passed": passed, "criteria": res}

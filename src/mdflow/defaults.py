@@ -41,6 +41,29 @@ SALT_IONS = {
     "IOD": (-1, "IOD", "I"),
 }
 
+# --- membrane ---------------------------------------------------------------------
+DEFAULT_MEMBRANE = {
+    "lipids": None,             # required: {POPE: 3, POPG: 1}, or upper: and lower:
+    "orientation": "input",     # input (z is the normal, z = 0 the middle, as in OPM) | memembed
+    "margin_A": 15.0,           # least distance from the protein to the sides of the box
+    "water_A": 17.5,            # water above and below the protein and the bilayer
+}
+# With Lipid21 (doi 10.1021/acs.jctc.1c01217, section 2.6): TIP3P water, Berendsen pressure
+# coupling with 1 ps, Langevin dynamics with 1/ps, cut 10. ff14SB is the protein force field for TIP3P.
+MEMBRANE_FORCEFIELD = {
+    "protein": "ff14SB", "water": "tip3p", "water_box": "TIP3PBOX",
+    "water_frcmod": "frcmod.tip3p", "ions_frcmod": "frcmod.ionsjc_tip3p",
+}
+MEMBRANE_MD = {"barostat": 1, "gamma_ln": 1.0}
+MEMBRANE_TAUP_PS = 1.0
+LIPID_TORSION_K = 100.0         # kcal/mol/rad^2, on double bonds and stereocentres in the minimisation
+# residues of lipid21.lib and their numbers of atoms
+LIPID21_TAILS = {"LAL": 34, "MY": 40, "PA": 46, "ST": 52, "SA": 44, "OL": 50, "AR": 50, "DHA": 52}
+LIPID21_HEADS = {"PC": 38, "PE": 29, "PGR": 31, "PGS": 31, "PH-": 20, "PS": 31, "SPM": 37}
+LIPID21_STEROLS = {"CHL": 74}
+# fewer phospholipids than this are ligands, not a bilayer
+MIN_BILAYER_LIPIDS = 32
+
 # mol/L of water at 25 C: 997.05 g/L over 18.0153 g/mol
 WATER_MOLARITY = 55.34
 # least distance of an added ion from the solute and from other ions, as in GROMACS genion

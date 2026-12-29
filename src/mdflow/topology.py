@@ -30,6 +30,7 @@ from . import render
 from .completion import redo_cmd
 from .defaults import SALT_IONS
 from .mdstage import begin_recompute, check_incomplete, finish_recompute
+from .membrane import Bilayer, check_orthogonal_box, check_presence, has_membrane, pierced_rings
 
 
 def _evict_amber_parmed() -> None:
@@ -121,6 +122,18 @@ def _image_distance_when_turned(top, vectors) -> float | None:
     return float(width - pdist(xyz).max())
 
 
+def _side_distances(top) -> Dict[str, float]:
+    """Distance between two periodic images of the solute of a membrane system: beside each other
+    in the plane, and across the water along the normal (heavy atoms)."""
+    import numpy as np
+    solvent = pdblib.solvent_flags([(r.name, len(r.atoms)) for r in top.residues])
+    xyz = np.asarray(top.coordinates).reshape(-1, 3)[
+        [a.idx for r, s in zip(top.residues, solvent) if not s for a in r.atoms if a.atomic_number > 1]]
+    gap = np.asarray(top.box[:3], dtype=float) - np.ptp(xyz, axis=0)
+    return {"image_distance_in_plane_A": round(float(min(gap[:2])), 1),
+            "image_distance_along_normal_A": round(float(gap[2]), 1)}
+
+
 def _check_final_topology(parm: Path, rst: Path, cfg: Dict, n_disulfides: int = 0,
                           *, box=None, salt: Tuple[int, int] | None = None) -> Dict:
     """Read the finished topology back and fail on what a silently skipped step
@@ -153,8 +166,15 @@ def _check_final_topology(parm: Path, rst: Path, cfg: Dict, n_disulfides: int = 
         "density_g_cm3": round(float(mass / (6.02214076e-1 * volume)), 4),
         pos: single_atoms.count(pos), neg: single_atoms.count(neg), "WAT": names.count("WAT"),
     }
+    if has_membrane(cfg):
+        summary["membrane"] = {**Bilayer.of(top).measure(top.coordinates, top.box), **_side_distances(top)}
+        pierced = pierced_rings(top)
+        if pierced:
+            raise RuntimeError(f"{len(pierced)} ring(s) with a lipid through them, which the MD cannot undo: "
+                               f"{', '.join(pierced[:5])} (residues of {parm.with_suffix('.pdb')}). Change "
+                               f"membrane.margin_A by 1 A and run prepare again")
     # the box as it will be after the equilibration, at about 1 g/cm3
-    turned = _image_distance_when_turned(top, np.asarray(vectors) * min(1.0, summary["density_g_cm3"]) ** (1 / 3))
+    turned = None if has_membrane(cfg) else _image_distance_when_turned(top, np.asarray(vectors) * min(1.0, summary["density_g_cm3"]) ** (1 / 3))
     if turned is not None:
         summary["image_distance_when_turned_A"] = round(turned, 1)
     if n_disulfides:
@@ -232,7 +252,8 @@ def prepare_fingerprint(cfg: Dict) -> Dict:
     if cfg["input"].get("parm7"):
         from .config import input_files
         return {"parm7_sha256": _sha256(input_files(cfg, "parm7")[0]),
-                "rst7_sha256": [_sha256(p) for p in input_files(cfg, "rst7")]}
+                "rst7_sha256": [_sha256(p) for p in input_files(cfg, "rst7")],
+                **({"membrane": True} if has_membrane(cfg) else {})}
     root = Path(cfg["_root"])
 
     def _resolve(entry: str) -> Path:
@@ -243,6 +264,7 @@ def prepare_fingerprint(cfg: Dict) -> Dict:
     return {
         "forcefield": {k: v for k, v in ff.items() if k not in ("custom_prep", "custom_frcmod")},
         "solvent": dict(cfg["solvent"]),
+        **({"membrane": cfg["membrane"]} if has_membrane(cfg) else {}),
         "input_sha256": _sha256(_resolve(cfg["input"]["pdb"])),
         "custom_sha256": {Path(e).name: _sha256(_resolve(e))
                           for key in ("custom_prep", "custom_frcmod") for e in ff[key]},
@@ -263,11 +285,15 @@ def check_prepare_reuse(cfg: Dict, a_top: Path) -> None:
     if recorded is None:
         return
     now = prepare_fingerprint(cfg)
-    changed = [k for k in now if recorded.get(k) != now[k]]
+    keys = list(dict.fromkeys([*now, *recorded]))
+    changed = [k for k in keys if recorded.get(k) != now.get(k)]
     if changed:
         raise RuntimeError(
             f"{a_top} was built from different {', '.join(changed)} than system.yaml now "
             f"gives. To rebuild it run {redo_cmd('prepare')}, or restore the old settings.")
+    parm = a_top / "complex.parm7"
+    if parm.is_file():
+        check_presence(cfg, parm)
 
 
 # ---------------------------------------------------------------------------
@@ -417,6 +443,7 @@ def _check_imported(cfg: Dict, parm: Path, rsts: List[Path], trajs: List[Path]) 
     charge = float(sum(a.charge for a in top.atoms))
     names = [r.name for r in top.residues]
     n_solute = pdblib.parm_solute_residue_count(parm)
+    check_presence(cfg, parm)
     start = entry_stage(cfg)
     summary: Dict = {"input": "parm7", "atoms": natom, "residues": len(names),
                      "solute_residues": n_solute, "net_charge": round(charge, 4),
@@ -431,6 +458,8 @@ def _check_imported(cfg: Dict, parm: Path, rsts: List[Path], trajs: List[Path]) 
         if info["box"] is None:
             raise ValueError(f"{src} has no box. mdflow runs periodic systems only; solvate the "
                              f"system and save the coordinates with the box")
+        if has_membrane(cfg):
+            check_orthogonal_box(info["box"], str(src))
         if start in VELOCITY_STAGES:
             draws_velocities(cfg, src, start)       # refuses replicas that would all start the same
         summary["coordinates"][str(src)] = info      # by path: replicas may share a file name
@@ -700,6 +729,8 @@ def prepare_topology(cfg: Dict, workdir: Path) -> Dict[str, str]:
             keep.add(source.resolve().relative_to(a_top).parts[0])
         except ValueError:
             pass
+    if has_membrane(cfg) and "packing" in keep:
+        raise ValueError(f"configured inputs must not live under {a_top / 'packing'}, which prepare rewrites")
     begin_recompute(a_top, stage="prepare", keep=keep)
 
     canonical_cif = a_top / "complex.cif"
@@ -770,14 +801,30 @@ def prepare_topology(cfg: Dict, workdir: Path) -> Dict[str, str]:
         "ss_bonds": ss_bonds,
     }
     leap1 = a_top / "leap1.in"
-    render.render_to("leap_solvate.in.j2", leap_ctx, leap1)
-    _run_tleap("leap1.in", a_top)
+    membrane = has_membrane(cfg)
+    if membrane:
+        # LEaP adds the hydrogens of the solute; the bilayer and the water are packed around them
+        leap_ctx["membrane"] = True
+        render.render_to("leap_solvate.in.j2", {**leap_ctx, "parm_out": "dry.parm7", "rst_out": "dry.rst7",
+                                                "pdb_out": "dry.pdb"}, leap1)
+        _run_tleap("leap1.in", a_top)
+        from .membrane import pack, separate_lipids
+        packed, packed_box = pack(cfg, a_top / "dry.pdb", a_top / "packing")
+        separate_lipids(packed)
+        render.render_to("leap_resolvate.in.j2", {
+            **leap_ctx, "box_lengths": packed_box,
+            "pdb_in": _leap_input(packed, ss_bonds)}, a_top / "leap1b.in")
+        _run_tleap("leap1b.in", a_top)
+    else:
+        render.render_to("leap_solvate.in.j2", leap_ctx, leap1)
+        _run_tleap("leap1.in", a_top)
 
     # 5. final box, then salt in place of water
     _evict_amber_parmed()
     import parmed as pmd  # type: ignore
     amber = pmd.load_file(str(a_top / "solvated.parm7"), str(a_top / "solvated.rst7"))
-    _close_box(amber)
+    if not membrane:
+        _close_box(amber)
     from .ions import name_as_leap, salt_numbers, write_with_salt
     name_as_leap(amber)
     names = [(residue, atom) for _, residue, atom in ions]
@@ -796,6 +843,8 @@ def prepare_topology(cfg: Dict, workdir: Path) -> Dict[str, str]:
     # chain into that chain, which moved the count boundary into the next chain.
     pdblib.insert_ter_against_reference(original_pdb, a_top / "ionized.pdb",
                                         a_top / "ionized.pdb", sequence_source=src, source_keys=source_keys)
+    if membrane:
+        separate_lipids(a_top / "ionized.pdb")
 
     # 7. second tleap in the box of step 5; outputs are checked
     # before they take the complex.* names the pipeline keys on. Water between two

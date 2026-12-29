@@ -72,8 +72,12 @@ class MdIn:
         return self.cntrl.get(key, default)
 
 
-def parse_mdin(text: str) -> MdIn:
-    """Parse an mdin text: title line, &cntrl / &ewald / &wt groups, KEY=file lines."""
+def parse_mdin(text: str, *, for_openmm: bool = True) -> MdIn:
+    """Parse an mdin text: title line, &cntrl / &ewald / &wt groups, KEY=file lines.
+
+    A &cntrl key that the OpenMM engine does not know is an error. `for_openmm=False` keeps it, to
+    look a value up in an input that pmemd or sander runs.
+    """
     lines = text.splitlines()
     title = lines[0].strip() if lines else ""
     body = "\n".join(lines[1:])
@@ -93,7 +97,7 @@ def parse_mdin(text: str) -> MdIn:
         else:
             raise ValueError(f"mdin namelist &{name} is not supported by this engine")
     unknown = sorted(set(cntrl) - SUPPORTED_CNTRL - IGNORED_CNTRL)
-    if unknown:
+    if unknown and for_openmm:
         raise ValueError(f"mdin &cntrl key(s) not supported by this engine: {', '.join(unknown)}")
     files = {}
     for line in body.splitlines():
@@ -126,7 +130,8 @@ class NmrRestraint:
         return {2: "distance", 3: "angle"}[len(self.iat)]
 
 
-def parse_disang(text: str) -> List[NmrRestraint]:
+def parse_disang(text: str, *, for_openmm: bool = True) -> List[NmrRestraint]:
+    """The &rst groups of a disang file. The OpenMM engine knows distances and angles, not torsions."""
     out: List[NmrRestraint] = []
     stripped = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     for block in re.findall(r"&rst(.*?)(?:^|\s)/", stripped, re.S | re.M):
@@ -134,7 +139,7 @@ def parse_disang(text: str) -> List[NmrRestraint]:
         if not m:
             raise ValueError(f"&rst without iat: {block.strip()}")
         iat = [int(x) for x in re.split(r"[,\s]+", m.group(1).strip()) if x]
-        if len(iat) not in (2, 3):
+        if len(iat) not in ((2, 3) if for_openmm else (2, 3, 4)):
             raise ValueError(f"&rst with {len(iat)} atoms; only distances (2) and angles (3) "
                              "are supported")
         rest = block[m.end():]

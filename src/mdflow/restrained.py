@@ -15,6 +15,7 @@ from typing import Dict, List
 from . import render, restraints as rlib
 from .completion import pre_pr_stems, rest_pr_stems
 from .mdstage import run_segments, segment_seed
+from .membrane import coupling
 
 
 def _run(cmd: List[str], cwd: Path) -> None:
@@ -37,7 +38,8 @@ def restart_flags(new_velocities: bool) -> Dict:
 def _common(cfg: Dict, sec: Dict, title: str, new_velocities: bool = False) -> Dict:
     return dict(
         title=title, dt=sec["dt"], cut=sec["cut"], gamma_ln=sec["gamma_ln"],
-        barostat=sec["barostat"], ntpr=sec["ntpr"], ntwx=sec["ntwx"], ntwr=sec["ntwr"],
+        barostat=sec["barostat"], **coupling(cfg),
+        ntpr=sec["ntpr"], ntwx=sec["ntwx"], ntwr=sec["ntwr"],
         temp=stage_temp(cfg, sec), tol=sec["tol"], dsum_tol=sec["dsum_tol"],
         nmropt=1, dumpfreq=sec.get("dumpfreq", sec["ntwx"]), **restart_flags(new_velocities),
     )

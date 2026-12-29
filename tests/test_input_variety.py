@@ -368,7 +368,8 @@ def test_submit_script_asks_for_cpptraj_where_it_is_needed(tmp_path: Path) -> No
 def test_submit_script_knows_the_stages_that_the_config_skips(tmp_path: Path) -> None:
     from mdflow.pipeline import script_options
     plain = script_options(_config(tmp_path, "input: {pdb: in.pdb}\nmd: {production: {split_segments: 1}}\n"))
-    assert plain == {"skip": ("rest_pr", "pre_pr"), "build": True, "gate": True, "join": False}
+    assert plain == {"skip": ("rest_pr", "pre_pr"), "build": True, "gate": True, "join": False,
+                     "membrane": False}
     given = script_options(_config(tmp_path, "input: {parm7: s.parm7, trajectory: md.nc, start: mmpbsa}\n"))
     assert given["skip"] == ("minimize", "equilibrate", "rest_pr", "pre_pr", "production") and not given["build"]
 

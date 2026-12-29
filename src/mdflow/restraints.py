@@ -196,9 +196,9 @@ def image_amber_restraints(parm: Path, start: Path, mdin_text: str, directory: P
     from .openmm_engine import write_ncrst
     from .topology import _read_restart
 
-    mdin = parse_mdin(mdin_text)
+    mdin = parse_mdin(mdin_text, for_openmm=False)
     disang = mdin.files.get("DISANG")
-    nmr = parse_disang((directory / disang).read_text()) if disang else []
+    nmr = parse_disang((directory / disang).read_text(), for_openmm=False) if disang else []
     positional = reference is not None and mdin.get("ntr") == 1 and mdin.get("restraint_wt", 0) != 0
     if not nmr and not positional:
         return start, reference

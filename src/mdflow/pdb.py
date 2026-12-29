@@ -103,15 +103,21 @@ def _unknown_water(residues) -> Set[str]:
     return {r.name for r in residues if is_water(r)}
 
 
+def solvent_flags(residues: List[Tuple[str, int]]) -> List[bool]:
+    """For each (name, number of atoms), whether it is water, a salt ion or a lipid of a bilayer."""
+    from .membrane import lipid_residues
+    return [is_solvent(name, n_atoms=n) or lipid for (name, n), lipid in zip(residues, lipid_residues(residues))]
+
+
 def solvent_residues(parm: str | Path) -> List[bool]:
-    """For each residue of an AMBER parm7, whether it is water or a salt ion. If the
-    topology has no water of a known name, water is recognized by its atoms."""
+    """For each residue of an AMBER parm7, whether it is water, a salt ion or a lipid of a
+    bilayer. If the topology has no water of a known name, water is recognized by its atoms."""
     residues = parm_residues(parm)
     unknown: Set[str] = set()
     if residues and not any(name in WATER_NAMES for name, _ in residues):
         from .analysis import load_topology
         unknown = _unknown_water(load_topology(parm).residues)
-    return [is_solvent(name, n_atoms=n) or name in unknown for name, n in residues]
+    return [solvent or name in unknown for solvent, (name, _) in zip(solvent_flags(residues), residues)]
 
 
 def solvent_mask(parm: str | Path, default: str) -> str:
@@ -524,7 +530,8 @@ def topology_residue_sources(topology, reference: str | Path) -> dict[int, dict]
         source = json.loads(mapping.read_text())
     else:
         source = input_solute_residues(reference)
-    final = [r for r in topology.residues if not is_solvent(r.name, n_atoms=len(r.atoms))]
+    flags = solvent_flags([(r.name, len(r.atoms)) for r in topology.residues])
+    final = [r for r, solvent in zip(topology.residues, flags) if not solvent]
     if len(source) != len(final):
         raise ValueError("Input/topology solute residue count differs; cannot map chain identities")
     sources = {}

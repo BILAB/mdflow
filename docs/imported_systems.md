@@ -23,6 +23,7 @@ format, on coordinates whose atom count differs from the topology's, on
 coordinates without a periodic box, and on a net charge whose absolute value is
 0.001 e or more. `forcefield` and `solvent` have no effect on a finished
 topology, so setting either of them together with `input.parm7` is an error.
+A topology that holds a lipid bilayer needs `membrane: {}` ([Membrane proteins](membrane.md#a-bilayer-built-elsewhere)).
 
 `input.start` names the stage that starts from the given coordinates. mdflow
 runs `prepare` and then that stage; the stages between them do not run, and

@@ -7,6 +7,103 @@ showed. Each entry lists what was **not** checked. Add an entry for every new
 engine, platform or release candidate; do not edit old entries except to correct
 facts.
 
+## 2026-12-29 — Membrane proteins, and the restrained stages with pmemd
+
+**Scope.** Whether the pressure coupling of the membrane stages gives the area per lipid
+published for Lipid21, whether a membrane protein and its bilayer stay intact in the MD,
+whether every way to build a bilayer leads to a system that runs, and whether the
+restrained stages run with pmemd.
+
+**Environment.** Code at 9d50fdd in sections 1 and 2, at d6a31b1 in section 3 and at
+v0.2.0 in section 4. conda-forge Python 3.12, AmberTools 26.0 and ParmEd 4.3.1, with
+pmemd.cuda_SPFP of Amber 24 on an RTX 3090 (driver 595.84). In section 3, AmberTools and
+pmemd of Amber 24 came from a cluster module, on an RTX 4090.
+
+### 1. Area per lipid
+
+A bilayer of 130 POPC molecules without a protein ran for 100 ns at 303 K in TIP3P, with
+the input that mdflow writes for the production of a membrane system. After the first
+20 ns, the area per lipid is 64.38 ± 0.16 Å² (standard error of eight blocks of 10 ns, one
+run). Lipid21 was published with 63.92 ± 0.09 Å², and the experiments give 64.3 and
+68.3 Å² ([Dickson et al. 2022](https://doi.org/10.1021/acs.jctc.1c01217)).
+
+### 2. A prenyltransferase and a receptor
+
+Two membrane-protein complexes oriented from the OPM database were built and run for one
+replica each, with about 50 ns of equilibration (50.2 ns: `npt_steps` of 5,000, 95,000 and
+six segments of 4,150,000) and 10 ns of unrestrained production (`f_pr/md1`, 200 frames at
+50 ps intervals): the UbiA prenyltransferase (PDB 4TQ3, with GPP, two Mg²⁺ ions and 10
+crystal waters, in POPE:POPG 3:1, 67,125 atoms, 0.149 M NaCl) and the M2 muscarinic
+receptor (PDB 3UON, T4 lysozyme removed, with QNB, in POPC, 75,620 atoms, 0.151 M NaCl).
+Cα and ligand heavy-atom RMSDs are relative to the packed experimental coordinates, after
+fitting on protein Cα atoms. Values in the table are means ± standard deviations over the
+10 ns production run.
+
+| system | gate (T, Cα drift) | area (Å²) | P–P distance (Å) | lipids (upper / lower) | Cα RMSD (Å) | ligand RMSD (Å) |
+| --- | --- | --- | --- | --- | --- | --- |
+| UbiA (4TQ3), POPE:POPG 3:1 | passed (298.4 K, 0.47 Å) | 7,486 ± 34 | 41.7 ± 0.2 | 119 / 113 | 0.79 ± 0.12 | 1.14 ± 0.23 |
+| M2 (3UON), POPC | passed (300.5 K, 0.53 Å) | 7,788 ± 54 | 38.6 ± 0.4 | 109 / 109 | 1.37 ± 0.13 | 0.95 ± 0.20 |
+
+Both equilibrations passed the gate. Over the last two equilibration segments and the 10 ns
+production run (26.6 ns), the box area drifted by +1.1 Å²/ns for UbiA (last two equilibration
+segments 7,453 Å²) and −2.3 Å²/ns for M2 (7,840 Å²), and no phospholipid moved between
+leaflets. The middle 20 Å of the bilayer held 6.1 ± 2.1 waters in UbiA and 12.9 ± 6.0 in M2;
+more than 5 Å from solute heavy atoms and within 5 Å of the bilayer midplane, the count was
+0.005 per frame in UbiA and 0.04 in M2, so water did not breach the hydrophobic core. In
+UbiA, Mg1 stayed coordinated to three GPP oxygens (shortest distance 1.93 ± 0.03 Å), Asn68
+and Asp72, and Mg2 stayed coordinated to Asp198, Asp202 and four waters (shortest distance
+2.00 ± 0.04 Å) in all 200 frames. In M2, the QNB nitrogen stayed at 3.03 ± 0.53 Å from the
+closer carboxyl oxygen of Asp103 (3.29 Å in the crystal). No lipid double bond (232 in UbiA,
+218 in M2) or stereocentre inverted after minimisation, equilibration or production.
+`mdflow membrane` wrote all 1,204 saved frames of each run to `rep01/membrane.tsv`.
+
+### 3. Other ways to build a bilayer
+
+Short runs took each system from the minimisation through every segment of the equilibration
+(460 ps) to 40 ps of production. In the restrained system, 20 ps of production followed
+`rest_pr` and `pre_pr`. The Cα drift is the RMSD between the structures at the end of the
+minimisation and of the equilibration.
+
+| system | what it tests | gate | temperature (K) | Cα drift (Å) |
+| --- | --- | --- | --- | --- |
+| UbiA; POPC:CHL1 2:1 above, POPE:POPS 3:1 below | leaflets of different composition, cholesterol | passed | 298.2 | 0.45 |
+| the topology of the first row, read with `input.parm7` and `membrane: {}` | a bilayer built elsewhere | passed | 301.5 | 0.47 |
+| UbiA in POPE:POPG 3:1 | `orientation: memembed` | passed | 301.6 | 0.46 |
+| UbiA in POPE:POPG 3:1 | a distance and an angle restraint | passed | 300.6 | 0.47 |
+| M2 receptor in POPC | `orientation: memembed` | passed | 301.3 | 0.51 |
+
+All five ended normally. At the end of the minimisation and of the production, every double bond and
+every stereocentre of the lipids was as in the packed bilayer. `memembed` placed UbiA within 1.9° and
+1.9 Å of its OPM entry. It turned the receptor upside down, because it puts the N-terminus on the lower
+side.
+
+In repeats of the first minimisation of the receptor, `pmemd.MPI` crashed in 18 of 136 runs that changed
+to conjugate gradients after 100 steps, and in none of 24 runs with steepest descent only. Since d6a31b1
+mdflow uses steepest descent only in this stage. With that code, 48 repeats of both minimisations, over
+three of the systems, ended normally.
+
+### 4. Restrained stages with pmemd
+
+The restrained complex of the 2026-12-27 entry (BurB, 54,750 atoms) ran again with the same
+settings and `md.engine: pmemd`. The gate passed (300.3 K, Cα drift 0.50 Å), every stage
+ended normally, and MM/PBSA and both decompositions finished.
+
+| stage | S···CH₃ (Å), pmemd | S···CH₃ (Å), OpenMM | S···C–S (°), pmemd | S···C–S (°), OpenMM |
+| --- | --- | --- | --- | --- |
+| `equilibrate`, last three segments | 3.36 | 3.41 | 158 | 159 |
+| `rest_pr` | 3.32 | 3.40 | 157 | 162 |
+| `pre_pr`, last rung | 3.69 | 3.68 | 150 | 155 |
+| `production` | 3.49 | 3.47 | 151 | 149 |
+
+ΔG of MM/PBSA is −38.6 ± 3.8 kcal/mol with pmemd and −41.3 ± 3.1 kcal/mol with OpenMM
+(standard deviation over 20 frames). The last rung has one record with pmemd and two with
+OpenMM.
+
+### Not checked in this entry
+
+- Production beyond 10 ns for UbiA and M2, the default lengths of `rest_pr`, `pre_pr` and `production`, and more than one replica.
+- Membrane systems with sander.
+
 ## 2026-12-27 — Preparation without GROMACS, and a restrained complex through every stage
 
 **Scope.** Whether `prepare` builds the same system without GROMACS, and whether a

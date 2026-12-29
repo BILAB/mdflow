@@ -46,6 +46,7 @@ mdflow status -c mysys/system.yaml
 ## Features
 
 - Start from a CIF or PDB structure, or from a `parm7` and `rst7` built elsewhere ([Systems built elsewhere](docs/imported_systems.md)).
+- Place a membrane protein in a lipid bilayer of the composition you choose, with the settings of Lipid21 ([Membrane proteins](docs/membrane.md)).
 - Hold distance and angle restraints at full strength through `rest_pr` and release them stepwise before unrestrained production ([Configuration](docs/configuration.md)).
 - Check each equilibration against an acceptance gate, and resume an interrupted run with the same command ([Running the pipeline](docs/running.md)).
 - Choose pmemd, sander or OpenMM, with optional NVIDIA cuPotential ([Engines and AMBER builds](docs/engines.md)).
@@ -83,6 +84,7 @@ The [`examples/`](examples/) directory holds an install-verification system
 | `prepare`, `minimize`, `equilibrate`, `rest_pr`, `pre_pr`, `production`, `mmpbsa` | run one stage |
 | `status` | show, per replica, which stages finished or were skipped |
 | `gate` | check finished equilibrations against the gate |
+| `membrane` | write bilayer area, thickness and core water per frame to `repNN/membrane.tsv` |
 | `submit` | write one job script per replica and submit it |
 | `analyze`, `sample`, `report` | analyze trajectories, select native frames, write the report |
 

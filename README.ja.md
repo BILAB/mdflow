@@ -40,6 +40,7 @@ mdflow status -c mysys/system.yaml
 ## 機能
 
 - CIF または PDB の構造から開始できるほか、別のツールで構築した `parm7` と `rst7` からも開始できます（[別のツールで構築した系](docs/imported_systems.ja.md)）。
+- 膜タンパク質を指定した組成の脂質二重層に埋め込み、Lipid21 に合わせた設定で MD を実行します（[膜タンパク質](docs/membrane.ja.md)）。
 - 距離と角度の拘束を `rest_pr` まで最大強度で保ち、拘束なしの production の前に段階的に解除します（[設定](docs/configuration.ja.md)）。
 - 平衡化の結果を判定基準（gate）で確認し、中断した実行は同じコマンドで再開できます（[パイプラインの実行](docs/running.ja.md)）。
 - MD エンジンには pmemd、sander、OpenMM を選択でき、NVIDIA cuPotential も使えます（[エンジンと AMBER のビルド](docs/engines.ja.md)）。
@@ -72,6 +73,7 @@ pip install -e '.[report]'  # plotting and HTML/Markdown reports; MCP is optiona
 | `prepare`、`minimize`、`equilibrate`、`rest_pr`、`pre_pr`、`production`、`mmpbsa` | 1 つのステージを実行する |
 | `status` | レプリカごとに、完了したステージと実行しなかったステージを表示する |
 | `gate` | 完了した平衡化を判定基準で確認する |
+| `membrane` | 二重層の断面積、厚さ、中央部の水分子数を全フレームについて `repNN/membrane.tsv` へ書き出す |
 | `submit` | レプリカごとにジョブスクリプトを書き出して投入する |
 | `analyze`、`sample`、`report` | トラジェクトリの解析、元フレームの選択、報告書の作成 |
 

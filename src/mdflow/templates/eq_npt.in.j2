@@ -2,7 +2,7 @@
  &cntrl
   imin=0, irest=1, ntx=5,
   nstlim={{ nstlim }}, dt={{ dt }},
-  igb=0, ntp=1, barostat={{ barostat }}, ntb=2,
+  igb=0, ntp={{ ntp | default(1) }}, barostat={{ barostat }}, ntb=2,
   ntc=2, ntf=2, cut={{ cut }}, iwrap={{ 0 if nmropt else 1 }},
   ntpr={{ ntpr }}, ntwx={{ ntwx }}, ntwr={{ ntwr }},
   ntt=3, gamma_ln={{ gamma_ln }}, ig={{ ig }},

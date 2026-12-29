@@ -46,6 +46,7 @@ agy plugin validate --strict "$plugin_dir"
 | --- | --- |
 | `SKILL.md` | scope, scientific choices, execution, and result interpretation |
 | `prepare_system.md` | a_top: tleap and salt, input requirements, systems built elsewhere |
+| `membrane.md` | membrane proteins: composition, orientation, settings, checks |
 | `forcefield_setup.md` | GAFF2 + ABCG2 default / optional RESP and AM1-BCC / HF–ESP backend requirements / community prep DBs |
 | `run_md.md` | b_min through f_pr; rest_pr / pre_pr; replicas; resuming; GPU preflight; verification |
 | `engines.md` | pmemd, sander, OpenMM and cuPotential: what each runs, input mapping, differences, requirements |

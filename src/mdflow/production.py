@@ -19,6 +19,7 @@ from . import render, restraints as rlib
 from .completion import (prod_stems, check_production_segment,
                          production_segment_finished, trajectory_summary)
 from .mdstage import run_segments, segment_seed
+from .membrane import coupling
 from .restrained import restart_flags, stage_temp
 
 
@@ -62,7 +63,7 @@ def run_production(cfg: Dict, workdir: Path, parm: Path, prev_rst: Path,
     steps = _segment_steps(pr["total_steps"], len(stems))
 
     common = dict(
-        dt=pr["dt"], cut=pr["cut"], gamma_ln=pr["gamma_ln"], barostat=pr["barostat"],
+        dt=pr["dt"], cut=pr["cut"], gamma_ln=pr["gamma_ln"], barostat=pr["barostat"], **coupling(cfg),
         ntpr=pr["ntpr"], ntwx=pr["ntwx"], ntwr=pr["ntwr"],
         temp=stage_temp(cfg, pr),
         tol=pr["tol"], dsum_tol=pr["dsum_tol"],

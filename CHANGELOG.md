@@ -6,6 +6,20 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Membrane proteins. With `membrane: {lipids: {POPE: 3, POPG: 1}}`, `prepare` packs a planar bilayer and water around the
+  solute with `packmol-memgen` of AmberTools. The stages then use the settings with which Lipid21 was validated: ff14SB,
+  TIP3P, and Berendsen pressure coupling with x and y together and z on its own. The composition has no default.
+  `prepare` stops if a lipid passes through a ring, and the minimization stops if a double bond or a stereocentre of a
+  lipid has changed.
+- `mdflow membrane` writes the area and the thickness of the bilayer in every saved frame.
+
+### Changed
+
+- `prepare` stops if `input.parm7` holds a lipid bilayer and the section `membrane` is missing. Such a system ran with the
+  pressure coupling of a system in water.
+
 ### Documentation
 
 - The equilibration of 1 ns is short. The documents recommend 10 ns for a complex and about 50 ns for a large complex

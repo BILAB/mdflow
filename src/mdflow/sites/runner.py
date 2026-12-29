@@ -94,18 +94,21 @@ def _stage_range(stages: str, to_stage: str) -> list[str]:
 
 def _preflight(site: Dict, stages: str, engine: str, to_stage: str = "mmpbsa",
                nonbonded: str = "openmm", skip: tuple = (), build: bool = True, gate: bool = True,
-               join: bool = True) -> str:
+               join: bool = True, membrane: bool = False) -> str:
     """Check the tools used by the requested inclusive stage range. `skip` names
     stages of the range that do not run (those before input.start, or without
     restraints); `build` is False when prepare only copies a system built elsewhere
     (input.parm7); `gate` is md.gate.enabled; `join` says whether the production
-    has several segments. `pipeline.script_options` gives all four."""
+    has several segments; `membrane`, that prepare packs a bilayer. `pipeline.script_options`
+    gives all five."""
     selected = set(_stage_range(stages, to_stage)) - set(skip)
     env = site.get("extra_env") or {}
     cpu = int(site.get("ngpus", 1)) == 0 or bool(env.get("MDFLOW_FORCE_CPU"))
     lines = []
     if "prepare" in selected and build:
         lines.append(_need(["tleap"], "tleap not on PATH (source AmberTools' amber.sh)"))
+        if membrane:
+            lines.append(_need(["packmol-memgen"], "packmol-memgen not on PATH (part of AmberTools)"))
     if selected & {"minimize", "equilibrate"}:
         lines.append(_need(["ambpdb"], "ambpdb not on PATH (source AmberTools' amber.sh)"))
     # the gate measures c_eq again before the first later stage, also on a resume
@@ -207,6 +210,7 @@ def render_submit_script(
     build: bool = True,
     gate: bool = True,
     join: bool = True,
+    membrane: bool = False,
 ) -> str:
     """Render a submit script as a string. Caller writes it to disk."""
     _stage_range(stages, to_stage)
@@ -281,7 +285,8 @@ def render_submit_script(
         select_clause=select_clause, nodes_clause=nodes_clause,
         extra_directives="\n".join(directives), modules_block=modules_block,
         amber_block=amber_block, conda_block=conda_block, extra_env_block=extra_env_block,
-        preflight=_preflight(site, stages or "all", engine, to_stage, nonbonded, skip, build, gate, join),
+        preflight=_preflight(site, stages or "all", engine, to_stage, nonbonded, skip, build, gate, join,
+                             membrane),
         mpi_np=mpi_np, run_command=cli, workdir=str(workdir),
         # a site without GPUs runs pmemd.MPI, which is what the preflight checked
         cpu_export="export MDFLOW_FORCE_CPU=1" if ngpus == 0 else "",

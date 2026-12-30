@@ -8,7 +8,7 @@
 
 パイプラインは最大 7 つのステージを順に実行します。`prepare`（`a_top/`）、`minimize`（`b_min/`）、`equilibrate`（`c_eq/`、昇温 NVT 1 セグメント `md1` と NPT 8 セグメント `md2`–`md9`）、`rest_pr`（`d_rest_pr/`）、`pre_pr`（`e_pre_pr/`）、`production`（`f_pr/`）、`mmpbsa`（`g_mmpbsa/`）の順です。`rest_pr` と `pre_pr` は `restraints.distance` が空でなく各段の `enabled`（`md.rest_pr.enabled`、`md.pre_pr.enabled`）が `true` のときだけ実行され、膜系では `mmpbsa` がスキップされます。
 
-<img src="figures/stages.ja.svg" alt="ステージは prepare（a_top）、minimize（b_min）、equilibrate（c_eq、既定 1 ns・推奨 10〜50 ns）、rest_pr（d_rest_pr、50 ns）、pre_pr（e_pre_pr、約 10 ns）、production（f_pr、200 ns）、mmpbsa（g_mmpbsa）の順に実行される。溶質の重原子への位置拘束は equilibrate でのみかかり、その強さは 10 から 0.1 kcal/mol/Å² まで段階的に下がる。100 K から 300 K へ昇温する NVT（md1）で 10、続く 8 セグメントの NPT（md2〜md9）で 10、10、5、2、1、0.5、0.2、0.1。system.yaml で設定した距離と角度の拘束は、minimize、equilibrate、rest_pr では最大強度でかかり、pre_pr では 1、0.5、0.2、0.1、0.05、0.02、0.01 の係数が掛かり、production では既定でかからない。平衡化の判定（gate）は次の MD ステージ（rest_pr、pre_pr、production）に進む前に行われる。rest_pr と pre_pr は拘束を設定し有効にした場合のみ実行される。">
+<img src="figures/stages.ja.svg" alt="ステージは prepare（a_top）、minimize（b_min）、equilibrate（c_eq、既定 10 ns・大きな複合体や膜系は約 50 ns 推奨）、rest_pr（d_rest_pr、既定 50 ns）、pre_pr（e_pre_pr、既定 約 10 ns）、production（f_pr、既定 200 ns）、mmpbsa（g_mmpbsa、膜系ではスキップ）の順に実行される。溶質の重原子への位置拘束は equilibrate でのみかかり、その強さは 10 から 0.1 kcal/mol/Å² まで段階的に下がる。100 K から 300 K へ昇温する NVT（md1）で 10、続く 8 セグメントの NPT（md2〜md9）で 10、10、5、2、1、0.5、0.2、0.1。system.yaml で設定した距離と角度の拘束は、minimize、equilibrate、rest_pr では最大強度でかかり、pre_pr では 1、0.5、0.2、0.1、0.05、0.02、0.01 の係数が掛かり、production では既定でかからない。平衡化の判定（gate）は次の MD ステージ（rest_pr、pre_pr、production）に進む前に行われる。rest_pr と pre_pr は拘束を設定し有効にした場合のみ実行される。">
 
 既定の出力先は `system.yaml` の親ディレクトリです。`-w`（`--workdir`）で出力先を変えられますが、`status`・`gate`・`membrane` にも同じ `-w` を渡してください。入力構造と独自パラメータの相対パスは、`-w` を指定した場合でも常に `system.yaml` の親ディレクトリを基準に解決されます。
 
@@ -34,16 +34,14 @@ MD の各ステージのディレクトリには `run_record.jsonl` が出力さ
 
 ## 平衡化の長さ
 
-デフォルトの平衡化は 1 ns で、水中の複合体に対しても短めです。計算資源と時間に余裕がある場合は、複合体では 10 ns、大きな複合体や膜タンパク質では 50 ns 程度にしてください。後半の 6 つの NPT セグメントを延長します。最初の NPT セグメントは、箱が最も速く変化するため短いままにします。
+デフォルトの平衡化は合計 10.0 ns です。200 ps の NVT 昇温（`md1`）に続き、10 ps（`md2`）、190 ps（`md3`）、および 1.6 ns × 6 区間の NPT（`md4`〜`md9`、2 fs 刻みで各 `800000` ステップ）を実行し、`ntwx: 25000`（50 ps ごとに 1 フレーム、`ntwx` よりステップ数が少ないセグメントではそのステップ数を間隔に使用）でトラジェクトリを保存します。大きな複合体や膜タンパク質では、箱の寸法が最も速く変化する最初の NPT セグメントを短いまま保ち、後半 6 つの NPT セグメントを各 8.3 ns へ延ばして 50 ns 程度（合計 50.2 ns）にしてください。
 
 ```yaml
 md:
   equilibrate:
-    # 10 ns: heating 200 ps, then 10 ps, 190 ps and 6 x 1.6 ns
-    npt_steps: [5000, 95000, 800000, 800000, 800000, 800000, 800000, 800000]
+    # 50.2 ns: heating 200 ps, then 10 ps, 190 ps and 6 x 8.3 ns
+    npt_steps: [5000, 95000, 4150000, 4150000, 4150000, 4150000, 4150000, 4150000]
 ```
-
-50 ns 程度（合計 50.2 ns）にするには `800000` を `4150000` に変え、トラジェクトリが大きくなりすぎないように `ntwx: 25000`（長いセグメントで 50 ps ごとに 1 フレーム。短いセグメントでは `ntwx` をそのセグメントのステップ数まで下げます）を設定します。
 
 ## 平衡化の判定（gate）
 

@@ -7,9 +7,9 @@
 # Then:
 #   mdflow run -c system.yaml
 #
-# Runtime expectation on a single workstation GPU (~3 ns + 60-frame MMPBSA):
-# ~20-30 minutes. The md settings below are shortened for this check; without
-# them mdflow runs the default procedure (3 replicas, 200 ns production each).
+# Runtime expectation on a single workstation GPU (1 ns equilibration + ~3 ns production + 60-frame MMPBSA):
+# ~20-30 minutes. replicas and md below are shortened for this check; by default
+# mdflow runs 3 replicas with 10 ns equilibration and 200 ns production each.
 replicas: 1
 
 input:
@@ -27,6 +27,9 @@ solvent:
   ion_concentration: 0.15
 
 md:
+  equilibrate:                    # shortened to 1 ns for this smoke run (default is 10 ns)
+    npt_steps: [5000, 95000, 50000, 50000, 50000, 50000, 50000, 50000]
+    ntwx: 5000                    # 80 NPT frames over 800 ps (passes the 50-frame gate check)
   production:
     total_steps: 1500000          # ~3 ns at 2 fs; sufficient for a smoke MMPBSA
     split_segments: 1

@@ -37,7 +37,7 @@ mdflow run -c system.yaml --to prepare
 mdflow run -c system.yaml
 ```
 
-The bundled 3 ns / 60-frame settings check the pipeline end-to-end and are not a converged binding-energy calculation.
+The bundled 1 ns equilibration, 3 ns production, and 60-frame MM/PBSA settings check the pipeline end-to-end and are not a converged binding-energy calculation.
 
 ## Configuration summary
 

@@ -6,6 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-31
+
+The changes below are relative to mdflow 1.0.0.
+
+### Changed
+
+- Default `equilibrate` length increased from 1.0 ns to 10.0 ns (`npt_steps: [5000, 95000, 800000, 800000, 800000, 800000, 800000, 800000]` after 200 ps NVT heating), and default `md.equilibrate.ntwx` changed from `5000` to `25000` (50 ps stride). The default schedule saves 196 NPT frames, above the equilibration gate's 50-frame minimum, while large complexes and membrane proteins retain the ~50 ns recommendation (`4150000` steps in each of the last six NPT segments; 50.2 ns total).
+- `examples/trypsin_benzamidine/system.yaml` sets equilibration to 1 ns with `ntwx: 5000` to preserve smoke-run walltime.
+
+### Documentation
+
+- Workflow figures (`overview` and `stages`, English and Japanese) and guides mark the built-in stage durations (`equilibrate` 10 ns, `rest_pr` 50 ns, `pre_pr` ~10 ns, `production` 200 ns) as defaults, and the scope guide updates the equilibration-gate `ntwx` bound to `100000`.
+
 ## [1.0.0] — 2026-12-29
 
 The changes below are relative to mdflow 0.2.0.

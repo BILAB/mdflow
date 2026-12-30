@@ -27,9 +27,8 @@ membrane:
   lipids: { POPE: 3, POPG: 1 }
   # orientation: input | memembed ; margin_A: 15 ; water_A: 17.5
 md:
-  equilibrate:                       # 50.2 ns total; ntwx: 25000 = 50 ps/frame in the longer segments
+  equilibrate:                       # 50.2 ns total (default ntwx: 25000 = 50 ps/frame in the longer segments)
     npt_steps: [5000, 95000, 4150000, 4150000, 4150000, 4150000, 4150000, 4150000]
-    ntwx: 25000
 ```
 
 When building from `input.pdb` with `forcefield.water` omitted or `tip3p`, unspecified protein and water force-field keys default to ff14SB and TIP3P. For all membrane runs (including imported `membrane: {}` topologies), the MD stages default to the Lipid21 validation controls:

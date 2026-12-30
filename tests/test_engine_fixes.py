@@ -403,6 +403,8 @@ def test_every_equilibration_stage_writes_its_energies(tmp_path, monkeypatch):
     with pytest.raises(StopIteration):
         equilibrate.run_equilibrate(cfg, tmp_path, tmp_path / "x.parm7", tmp_path / "x.rst7", None)
     values = [{k: int(v) for k, v in re.findall(r"(nstlim|ntpr|ntwx|ntwr)=(\d+)", text)} for text in seen.values()]
-    assert sum(v["nstlim"] for v in values) == 500000        # 1 ns
+    assert [v["nstlim"] for v in values] == [100000, 5000, 95000, 800000, 800000, 800000, 800000, 800000, 800000]
+    assert [v["ntwx"] for v in values] == [25000, 5000, 25000, 25000, 25000, 25000, 25000, 25000, 25000]
     assert all(v[key] <= v["nstlim"] for v in values for key in ("ntpr", "ntwx", "ntwr"))
-    assert values[1]["nstlim"] == values[1]["ntpr"] == 5000
+    assert values[1]["nstlim"] == values[1]["ntpr"] == values[1]["ntwx"] == 5000
+    assert sum(v["nstlim"] // v["ntwx"] for v in values[1:]) == 196

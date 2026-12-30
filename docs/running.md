@@ -9,7 +9,7 @@ for each replica, each stage in its own directory.
 
 The pipeline runs up to seven stages in order: `prepare` (`a_top/`), `minimize` (`b_min/`), `equilibrate` (`c_eq/`, 1 NVT heating segment `md1` and 8 NPT segments `md2`–`md9`), `rest_pr` (`d_rest_pr/`), `pre_pr` (`e_pre_pr/`), `production` (`f_pr/`), and `mmpbsa` (`g_mmpbsa/`). `rest_pr` and `pre_pr` run only when `restraints.distance` is non-empty and the stage's `enabled` flag (`md.rest_pr.enabled`, `md.pre_pr.enabled`) is `true`; `mmpbsa` is skipped for membrane systems.
 
-<img src="figures/stages.svg" alt="The stages run in the order prepare (a_top), minimize (b_min), equilibrate (c_eq, 1 ns default, 10–50 ns recommended), rest_pr (d_rest_pr, 50 ns), pre_pr (e_pre_pr, about 10 ns), production (f_pr, 200 ns) and mmpbsa (g_mmpbsa). Positional restraints on the solute heavy atoms act during equilibrate only, and their force constant steps down from 10 to 0.1 kcal/mol/Å²: 10 in the NVT heating from 100 to 300 K (md1), then 10, 10, 5, 2, 1, 0.5, 0.2 and 0.1 in eight NPT segments (md2 to md9). The distance and angle restraints set in system.yaml are at full strength in minimize, equilibrate and rest_pr, are scaled by 1, 0.5, 0.2, 0.1, 0.05, 0.02 and 0.01 in pre_pr, and are off in production by default. The equilibration gate runs before the next MD stage (rest_pr, pre_pr, or production). rest_pr and pre_pr run only when restraints are set and enabled.">
+<img src="figures/stages.svg" alt="The stages run in the order prepare (a_top), minimize (b_min), equilibrate (c_eq, 10 ns default; about 50 ns recommended for large complexes and membrane systems), rest_pr (d_rest_pr, 50 ns default), pre_pr (e_pre_pr, about 10 ns default), production (f_pr, 200 ns default) and mmpbsa (g_mmpbsa, skipped for membrane systems). Positional restraints on the solute heavy atoms act during equilibrate only, and their force constant steps down from 10 to 0.1 kcal/mol/Å²: 10 in the NVT heating from 100 to 300 K (md1), then 10, 10, 5, 2, 1, 0.5, 0.2 and 0.1 in eight NPT segments (md2 to md9). The distance and angle restraints set in system.yaml are at full strength in minimize, equilibrate and rest_pr, are scaled by 1, 0.5, 0.2, 0.1, 0.05, 0.02 and 0.01 in pre_pr, and are off in production by default. The equilibration gate runs before the next MD stage (rest_pr, pre_pr, or production). rest_pr and pre_pr run only when restraints are set and enabled.">
 
 By default, outputs are written to the parent directory of `system.yaml`; pass `-w`/`--workdir` to write elsewhere (pass the same `-w` to `status`, `gate`, and `membrane`). Relative input structure and custom parameter paths always resolve relative to the directory containing `system.yaml`, even when `-w` is set.
 
@@ -38,19 +38,14 @@ seeds (replica, stage, and segment each get their own); otherwise pmemd draws on
 
 ## Equilibration length
 
-The default equilibration takes 1 ns, which is short even for a complex in water. If you have the compute time,
-equilibrate a complex for 10 ns, and a large complex or a membrane protein for about 50 ns. Lengthen the last six
-NPT segments; the first one stays short because the box changes fastest there.
+Equilibration runs for 10.0 ns by default: 200 ps of NVT heating (`md1`), followed by 10 ps (`md2`), 190 ps (`md3`), and six 1.6 ns NPT segments (`md4`–`md9`, `800000` steps each at 2 fs) with `ntwx: 25000` (one frame every 50 ps; a segment with fewer than `ntwx` steps uses its step count). For a large complex or a membrane protein, lengthen the equilibration to about 50 ns (50.2 ns total) by extending the last six NPT segments to 8.3 ns each while keeping the first NPT segment short, because box dimensions change fastest during that segment:
 
 ```yaml
 md:
   equilibrate:
-    # 10 ns: heating 200 ps, then 10 ps, 190 ps and 6 x 1.6 ns
-    npt_steps: [5000, 95000, 800000, 800000, 800000, 800000, 800000, 800000]
+    # 50.2 ns: heating 200 ps, then 10 ps, 190 ps and 6 x 8.3 ns
+    npt_steps: [5000, 95000, 4150000, 4150000, 4150000, 4150000, 4150000, 4150000]
 ```
-
-For about 50 ns (50.2 ns total), write `4150000` in place of `800000`, and set `ntwx: 25000` (one frame every 50 ps in the longer segments; shorter segments clamp `ntwx` to the segment length) to keep the
-trajectories small.
 
 ## Equilibration gate
 

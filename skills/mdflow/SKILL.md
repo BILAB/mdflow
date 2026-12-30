@@ -72,8 +72,8 @@ Re-running with identical inputs resumes at the first unfinished segment;
 `--force` redoes the requested range (archiving prior outputs for `prepare` and MD stages, and replacing prior `mmpbsa` outputs directly), so preserve relevant results and
 obtain authorization before replacing user data.
 
-The default restrained workflow is prepare → minimize → equilibrate → `rest_pr`
-(50 ns) → gradual release → unrestrained production (200 ns), with 3 replicas.
+The default restrained workflow is prepare → minimize → equilibrate (10 ns) → `rest_pr`
+(50 ns) → gradual release (~10 ns) → unrestrained production (200 ns), with 3 replicas.
 Without reaction restraints, `rest_pr` and release are skipped. SN2 restraints
 include approach geometry; proton-transfer restraints use distances.
 The equilibration gate does not establish NAC occupancy or convergence.

@@ -82,7 +82,7 @@ def init(name: str, with_cofactor: bool, workdir: Optional[str]) -> None:
         f"{cofactor_block}\n"
         f"solvent:\n  buffer_A: 10.0\n  ion_concentration: 0.15\n\n"
         f"md:\n"
-        f"  # default procedure: rest_pr 50 ns -> pre_pr ~10 ns -> production 200 ns;\n"
+        f"  # default procedure: equilibrate 10 ns -> rest_pr 50 ns -> pre_pr ~10 ns -> production 200 ns;\n"
         f"  # rest_pr and pre_pr run only when restraints are configured\n"
         f"  production:\n    total_steps: 100000000   # 200 ns at 2 fs\n"
         f"    split_segments: 20       # 10 ns segments; resubmit to resume\n\n"

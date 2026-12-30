@@ -114,7 +114,7 @@ satisfies the 1–3 floor equally well — so tightening the surrogate drives th
 | key (under `md.equilibrate`) | default | reason to change it |
 |---|---|---|
 | `keep_trajectories` | `true` | `false` deletes `c_eq/md*.nc` after the stage and causes the equilibration gate to mark the frame-count check `SKIP` (other criteria still run). Manually deleting `c_eq/md*.nc` while `keep_trajectories: true` causes the frame-count check to fail on resume. Keep `true` to inspect the equilibration or to re-measure a restrained coordinate afterwards. |
-| `ntwx` | 5000 | 10 ps/frame, about 100 frames over the default 1 ns equilibration. |
+| `ntwx` | 25000 | 50 ps/frame in segments of at least 25000 steps (a segment with fewer steps uses its step count), saving 196 NPT frames over the default 10 ns equilibration. |
 | `dumpfreq` | `ntwx` | Steps between restraint-trace records (`<segment>_dist.dat`). AMBER writes the `DUMPAVE` file **only** when a `DUMPFREQ` weight change is present, so this is what makes the restraint trace exist. |
 
 ## Defaults

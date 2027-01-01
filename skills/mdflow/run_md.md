@@ -5,7 +5,7 @@
 | stage | dir | engine | default length | output |
 | --- | --- | --- | --- | --- |
 | minimize | `b_min` | `pmemd.MPI` (CPU) | 500 + 500 cycles | `min2.rst7`, `min_summary.json` |
-| equilibrate | `c_eq` | `pmemd.cuda_SPFP` | ~1 ns | `md1..md9.{rst7,nc}` |
+| equilibrate | `c_eq` | `pmemd.cuda_SPFP` | 10 ns | `md1..md9.{rst7,nc}` |
 | rest_pr | `d_rest_pr` | `pmemd.cuda_SPFP` | 50 ns, 10 segments | `md1..md10.{rst7,nc}` |
 | pre_pr | `e_pre_pr` | `pmemd.cuda_SPFP` | 7 rungs x 715000 steps | `md1..md7.{rst7,nc}` |
 | production | `f_pr` | `pmemd.cuda_SPFP` | 200 ns, 20 segments | `md.nc` (joined), `md20.rst7` |
@@ -49,12 +49,12 @@ if a box edge shrinks by several percent in one run, and a new run starts afresh
 | md1 | NVT, T 100→300 K | 200 ps | 10.0 |
 | md2 | NPT | 10 ps | 10.0 |
 | md3 | NPT | 190 ps | 10.0 |
-| md4 | NPT | 100 ps | 5.0 |
-| md5 | NPT | 100 ps | 2.0 |
-| md6 | NPT | 100 ps | 1.0 |
-| md7 | NPT | 100 ps | 0.5 |
-| md8 | NPT | 100 ps | 0.2 |
-| md9 | NPT | 100 ps | 0.1 |
+| md4 | NPT | 1.6 ns | 5.0 |
+| md5 | NPT | 1.6 ns | 2.0 |
+| md6 | NPT | 1.6 ns | 1.0 |
+| md7 | NPT | 1.6 ns | 0.5 |
+| md8 | NPT | 1.6 ns | 0.2 |
+| md9 | NPT | 1.6 ns | 0.1 |
 
 Override (`npt_steps` gives integration steps per NPT segment; its length must equal `len(restraint_weights) - 1`):
 
@@ -62,13 +62,12 @@ Override (`npt_steps` gives integration steps per NPT segment; its length must e
 md:
   equilibrate:
     nvt_steps: 100000
-    npt_steps: [5000, 95000, 50000, 50000, 50000, 50000, 50000, 50000]
+    npt_steps: [5000, 95000, 800000, 800000, 800000, 800000, 800000, 800000]
     restraint_weights: [10.0, 10.0, 10.0, 5.0, 2.0, 1.0, 0.5, 0.2, 0.1]
 ```
 
-The default of 1 ns is short even for a complex in water. If the user has the compute time, propose 10 ns for a
-complex and about 50 ns for a large complex or a membrane protein: write 800000 (10 ns in all) or 4150000 (about
-50 ns, with `ntwx: 25000`) for the last six `npt_steps`, and keep the first two.
+The default equilibration is 10.0 ns (200 ps NVT heating plus 9.8 ns NPT). For a large complex or a membrane protein,
+propose about 50 ns (50.2 ns total) by setting each of the last six `npt_steps` entries to `4150000` and keeping the first two.
 
 `restraintmask` defaults to `:1-N & !@H=`, where N is the number of **non-solvent**
 residues in `a_top/complex.cif` (`pdb.solute_residue_count`, which skips water and
@@ -91,7 +90,7 @@ Other keys worth setting for an equilibration you intend to look at:
 md:
   equilibrate:
     keep_trajectories: true    # default true; false DELETES c_eq/md*.nc after the stage
-    ntwx: 5000                 # default 5000 = 10 ps/frame, ~100 frames per ns
+    ntwx: 25000                # default 25000 = 50 ps/frame in md4..md9 (196 NPT frames over 10 ns)
     dumpfreq: 500              # steps between dist.dat records (default: ntwx)
 ```
 

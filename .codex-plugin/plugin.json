@@ -1,6 +1,6 @@
 {
   "name": "mdflow",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "AMBER enzyme–substrate MD, trajectory analysis, snapshots and reports.",
   "license": "MIT",
   "skills": "./skills/",

@@ -49,8 +49,8 @@ combination, and protocol used for scientific conclusions.
 
 What can still stop or mislead a run, and what to do about it.
 
-- **The gate follows the output cadence.** The 50-frame check fails for `ntwx` above about 7000
-  with the default ladder (5000 saves 80 frames). Short test runs set `md.gate.enabled: false`.
+- **The gate follows the output cadence.** When trajectories are kept, the 50-frame NPT check fails for `ntwx` above 100000
+  with the default 10 ns ladder (`25000` saves 196 NPT frames). For short test runs, set `md.gate.enabled: false`.
 - **The gate is judged again on every resume that reaches an enabled automatic gate,** using `c_eq/` outputs and cpptraj (checking `c_eq/md*.nc` for the frame count when `keep_trajectories: true`). With `keep_trajectories: false`, `equilibrate` deletes `c_eq/md*.nc` and the gate marks the frame-count check `SKIP` while still checking the remaining criteria (cpptraj is still needed for solute RMSD). Manually deleting `c_eq/md*.nc` while `keep_trajectories: true` causes the frame-count check to fail on resume. The end
   temperature is one sample, so a system of a few thousand atoms may fail it by chance; the
   solute RMSD limit (2 Å) compares the final equilibration structure with the minimized one.
